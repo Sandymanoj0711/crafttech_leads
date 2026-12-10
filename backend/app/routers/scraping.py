@@ -1,0 +1,59 @@
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.deps import get_current_user, limiter, require_admin
+from app.models.scrape_run import ScrapeRun, SystemSetting
+from app.models.user import User
+from app.services.activity_service import log_activity
+from app.tasks.scrape_tasks import scrape_district
+
+router = APIRouter(tags=["scraping"])
+
+
+@router.get("/admin/scraping")
+def list_scrape_runs(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return db.query(ScrapeRun).order_by(ScrapeRun.started_at.desc()).limit(100).all()
+
+
+@router.post("/admin/scraping/{district}/run")
+def admin_run_district(
+    district: str,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    scrape_district.delay(district)
+    log_activity(db, admin, "refresh", "district", district, {"by": "admin"}, request)
+    return {"message": f"Queued scrape for {district}"}
+
+
+@router.post("/admin/scraping/pause")
+def toggle_pause_scraping(
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    s = db.query(SystemSetting).filter(SystemSetting.id == 1).first()
+    if not s:
+        s = SystemSetting(id=1)
+        db.add(s)
+    paused = not s.config.get("pause_all_scraping", False)
+    s.config = {**s.config, "pause_all_scraping": paused}
+    db.commit()
+    log_activity(db, admin, "toggle_pause_scraping", "scraping", None, {"paused": paused}, request)
+    return {"pause_all_scraping": paused}
+
+
+@router.post("/scrape/{district}/refresh")
+@limiter.limit("5/minute")
+def user_refresh_district(
+    district: str,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    raise HTTPException(
+        status_code=403,
+        detail="Manual refresh is disabled. Automatic scraping runs at 6 AM and 6 PM.",
+    )

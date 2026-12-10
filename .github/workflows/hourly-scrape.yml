@@ -1,0 +1,12 @@
+name: Twice-Daily Tamil Nadu Scrape (6 AM & 6 PM)
+on:
+  schedule:
+    - cron: '0 6,18 * * *'
+  workflow_dispatch:
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake CraftLeads API
+        run: curl -sf https://craftleads-api.onrender.com/health || true
