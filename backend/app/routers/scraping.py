@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -19,13 +19,14 @@ def list_scrape_runs(admin: User = Depends(require_admin), db: Session = Depends
 @router.post("/admin/scraping/{district}/run")
 def admin_run_district(
     district: str,
+    background_tasks: BackgroundTasks,
     request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    scrape_district.delay(district)
+    background_tasks.add_task(scrape_district, district)
     log_activity(db, admin, "refresh", "district", district, {"by": "admin"}, request)
-    return {"message": f"Queued scrape for {district}"}
+    return {"message": f"Started live scrape for {district}. Refresh in a few seconds."}
 
 
 @router.post("/admin/scraping/pause")
