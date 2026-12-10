@@ -17,11 +17,11 @@ export default function DashboardPage() {
       return;
     }
     Promise.all([
-      apiFetch<any[]>('/colleges').catch(() => []),
-      apiFetch<any[]>('/businesses').catch(() => []),
+      apiFetch<any>('/colleges').catch(() => []),
+      apiFetch<any>('/businesses').catch(() => []),
     ]).then(([c, b]) => {
-      setColleges(Array.isArray(c) ? c : []);
-      setBusinesses(Array.isArray(b) ? b : []);
+      setColleges(Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : []);
+      setBusinesses(Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : []);
     });
   }, [router]);
 

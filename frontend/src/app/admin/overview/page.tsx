@@ -21,13 +21,13 @@ export default function AdminOverviewPage() {
     setLoading(true);
     try {
       const [c, b, s] = await Promise.all([
-        apiFetch<any[]>('/colleges').catch(() => []),
-        apiFetch<any[]>('/businesses').catch(() => []),
-        apiFetch<any[]>('/admin/scraping').catch(() => []),
+        apiFetch<any>('/colleges').catch(() => []),
+        apiFetch<any>('/businesses').catch(() => []),
+        apiFetch<any>('/admin/scraping').catch(() => []),
       ]);
-      setColleges(Array.isArray(c) ? c : []);
-      setBusinesses(Array.isArray(b) ? b : []);
-      setScrapeRuns(Array.isArray(s) ? s : []);
+      setColleges(Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : []);
+      setBusinesses(Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : []);
+      setScrapeRuns(Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : []);
     } finally {
       setLoading(false);
     }
