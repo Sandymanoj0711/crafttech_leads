@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Shield, Eye, EyeOff } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -11,26 +13,56 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [statusText, setStatusText] = useState('Sign In');
   const [error, setError] = useState<string | null>(null);
+
+  // Wake up Render free-tier backend as soon as the login page opens
+  useEffect(() => {
+    fetch(`${API_URL}/docs`, { mode: 'no-cors' }).catch(() => {});
+  }, []);
+
+  const attemptLogin = () =>
+    apiFetch<{
+      access_token: string;
+      role: string;
+      name: string;
+    }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, login_type: loginType }),
+    });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setLoading(true);
+    setStatusText('Signing in...');
     try {
-      const data = await apiFetch<{
-        access_token: string;
-        role: string;
-        name: string;
-      }>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email, password, login_type: loginType }),
-      });
+      let data;
+      try {
+        data = await attemptLogin();
+      } catch (firstErr: any) {
+        if (firstErr?.message === 'Failed to fetch') {
+          setStatusText('Waking up server, retrying...');
+          await new Promise((r) => setTimeout(r, 3000));
+          data = await attemptLogin();
+        } else {
+          throw firstErr;
+        }
+      }
       localStorage.setItem('craftleads_access_token', data.access_token);
       document.cookie = `craftleads_token=${data.access_token}; path=/`;
       document.cookie = `craftleads_role=${data.role}; path=/`;
       router.push(data.role === 'admin' ? '/admin/overview' : '/dashboard');
     } catch (err: any) {
-      setError(err.message);
+      setError(
+        err.message === 'Failed to fetch'
+          ? 'Server is waking up. Please wait 10 seconds and click Sign In again.'
+          : err.message
+      );
+    } finally {
+      setLoading(false);
+      setStatusText('Sign In');
     }
   };
 
@@ -110,9 +142,10 @@ export default function LoginPage() {
             </div>
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-[#064E3B] hover:bg-[#022C22] text-white font-semibold text-sm"
+              disabled={loading}
+              className="w-full py-3 rounded-xl bg-[#064E3B] hover:bg-[#022C22] disabled:opacity-60 text-white font-semibold text-sm"
             >
-              Sign In
+              {statusText}
             </button>
           </form>
           <p className="mt-4 text-center text-xs text-[#475569]">

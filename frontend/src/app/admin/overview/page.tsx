@@ -45,20 +45,41 @@ export default function AdminOverviewPage() {
   const loadData = async (showFeedback = false) => {
     setLoading(true);
     try {
-      const [c, b, s, u] = await Promise.all([
-        apiFetch<any>('/colleges?page_size=500').catch(() => []),
-        apiFetch<any>('/businesses?page_size=500').catch(() => []),
-        apiFetch<any>('/admin/scraping').catch(() => []),
-        apiFetch<any>('/admin/users').catch(() => []),
-      ]);
-      const cList = Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : [];
-      const bList = Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : [];
-      const sList = Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : [];
-      const uList = Array.isArray(u) ? u : Array.isArray(u?.items) ? u.items : [];
-      setColleges(cList);
-      setBusinesses(bList);
-      setScrapeRuns(sList);
-      setUsers(uList);
+      const pColleges = apiFetch<any>('/colleges?page_size=500')
+        .then((c) => {
+          const list = Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : [];
+          setColleges(list);
+          try { sessionStorage.setItem('craftleads_colleges', JSON.stringify(list)); } catch {}
+          return list;
+        })
+        .catch(() => []);
+
+      const pBusinesses = apiFetch<any>('/businesses?page_size=500')
+        .then((b) => {
+          const list = Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : [];
+          setBusinesses(list);
+          try { sessionStorage.setItem('craftleads_businesses', JSON.stringify(list)); } catch {}
+          return list;
+        })
+        .catch(() => []);
+
+      const pScraping = apiFetch<any>('/admin/scraping')
+        .then((s) => {
+          const list = Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : [];
+          setScrapeRuns(list);
+          return list;
+        })
+        .catch(() => []);
+
+      const pUsers = apiFetch<any>('/admin/users')
+        .then((u) => {
+          const list = Array.isArray(u) ? u : Array.isArray(u?.items) ? u.items : [];
+          setUsers(list);
+          return list;
+        })
+        .catch(() => []);
+
+      const [cList, bList] = await Promise.all([pColleges, pBusinesses, pScraping, pUsers]);
       if (showFeedback) {
         setStatusMsg(`Refreshed: ${cList.length} colleges, ${bList.length} businesses.`);
       }
@@ -73,6 +94,14 @@ export default function AdminOverviewPage() {
       router.replace('/login');
       return;
     }
+    // Hydrate immediately from sessionStorage for 0ms perceived load
+    try {
+      const cachedC = sessionStorage.getItem('craftleads_colleges');
+      const cachedB = sessionStorage.getItem('craftleads_businesses');
+      if (cachedC) setColleges(JSON.parse(cachedC));
+      if (cachedB) setBusinesses(JSON.parse(cachedB));
+      if (cachedC || cachedB) setLoading(false);
+    } catch {}
     loadData();
   }, [router]);
 
