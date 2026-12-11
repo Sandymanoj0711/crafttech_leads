@@ -2,6 +2,23 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import {
+  LayoutDashboard,
+  GraduationCap,
+  Building2,
+  Radar,
+  Users,
+  RefreshCw,
+  LogOut,
+  Search,
+  Phone,
+  Globe,
+  MapPin,
+  Star,
+  MessageCircle,
+  AlertCircle,
+  UserPlus,
+} from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 
 type Tab = 'overview' | 'colleges' | 'businesses' | 'scraping' | 'users';
@@ -14,15 +31,18 @@ export default function AdminOverviewPage() {
   const [businesses, setBusinesses] = useState<any[]>([]);
   const [scrapeRuns, setScrapeRuns] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
+  const [district, setDistrict] = useState('Chennai');
+  const [statusMsg, setStatusMsg] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [scrapingBusy, setScrapingBusy] = useState(false);
+
+  // Create user state
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserPhone, setNewUserPhone] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('');
   const [newUserRole, setNewUserRole] = useState<'user' | 'admin'>('user');
   const [creatingUser, setCreatingUser] = useState(false);
-  const [district, setDistrict] = useState('Chennai');
-  const [statusMsg, setStatusMsg] = useState('');
-  const [loading, setLoading] = useState(true);
 
   // Shared filter state
   const [search, setSearch] = useState('');
@@ -31,7 +51,6 @@ export default function AdminOverviewPage() {
   const [websiteFilter, setWebsiteFilter] = useState<WebsiteFilter>('all');
   const [hasPhoneOnly, setHasPhoneOnly] = useState(false);
   const [visibleCount, setVisibleCount] = useState(24);
-  const [scrapingBusy, setScrapingBusy] = useState(false);
 
   const resetFilters = () => {
     setSearch('');
@@ -94,7 +113,6 @@ export default function AdminOverviewPage() {
       router.replace('/login');
       return;
     }
-    // Hydrate immediately from sessionStorage for 0ms perceived load
     try {
       const cachedC = sessionStorage.getItem('craftleads_colleges');
       const cachedB = sessionStorage.getItem('craftleads_businesses');
@@ -130,7 +148,7 @@ export default function AdminOverviewPage() {
       const res = await apiFetch<{ message: string }>(`/admin/scraping/all/run?target=${target}`, {
         method: 'POST',
       });
-      setStatusMsg(res.message || `Started live ${target} scrape for major Tamil Nadu districts.`);
+      setStatusMsg(res.message || 'Started live scrape for major Tamil Nadu districts.');
       const s = await apiFetch<any>('/admin/scraping').catch(() => []);
       setScrapeRuns(Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : []);
     } catch (err: any) {
@@ -175,6 +193,7 @@ export default function AdminOverviewPage() {
       await apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
     } finally {
       localStorage.removeItem('craftleads_access_token');
+      sessionStorage.clear();
       document.cookie = 'craftleads_token=; path=/; max-age=0';
       document.cookie = 'craftleads_role=; path=/; max-age=0';
       window.location.href = '/login';
@@ -217,475 +236,700 @@ export default function AdminOverviewPage() {
     });
   }, [activeList, search, districtFilter, categoryFilter, websiteFilter, hasPhoneOnly]);
 
+  const latestScrapeRuns = useMemo(
+    () => Array.from(new Map(scrapeRuns.map((run) => [run.district, run])).values()).slice(0, 15),
+    [scrapeRuns]
+  );
+
   const nonWebsiteBusinesses = businesses.filter((b) => !b.website).length;
   const nonWebsiteColleges = colleges.filter((c) => !c.website).length;
 
+  const navItems: { id: Tab; label: string; icon: any; count?: number }[] = [
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'colleges', label: 'Colleges', icon: GraduationCap, count: colleges.length },
+    { id: 'businesses', label: 'Businesses', icon: Building2, count: businesses.length },
+    { id: 'scraping', label: 'Scraping', icon: Radar },
+    { id: 'users', label: 'Users', icon: Users, count: users.length },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#F0FDF4] text-[#064E3B]">
-      <header className="bg-[#064E3B] text-white px-6 py-4 flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">CraftLeads Admin</h1>
-          <p className="text-xs text-emerald-200">Tamil Nadu Colleges &amp; Business Leads</p>
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex">
+      {/* Desktop Sidebar (Stitch CraftLeads Design System) */}
+      <aside className="hidden lg:flex lg:flex-col w-64 bg-white border-r border-slate-200 fixed inset-y-0 left-0 z-20">
+        <div className="p-5 border-b border-slate-200 flex items-center gap-3">
+          <img
+            src="/logo.jpg"
+            alt="CraftTech Logo"
+            className="h-10 w-auto rounded-lg border border-slate-200 p-0.5 object-contain bg-white"
+          />
+          <div>
+            <div className="font-bold text-base text-[#064E3B] leading-tight">CraftLeads</div>
+            <div className="text-[11px] text-slate-500">Tamil Nadu CRM</div>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
+
+        <nav className="flex-1 p-3 space-y-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setTab(item.id);
+                  resetFilters();
+                }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+                  active
+                    ? 'bg-[#064E3B] text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Icon className="w-4 h-4" />
+                  {item.label}
+                </span>
+                {typeof item.count === 'number' && (
+                  <span
+                    className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
+                      active ? 'bg-emerald-800 text-emerald-100' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-3 border-t border-slate-200 space-y-2">
           <button
             type="button"
             disabled={loading}
             onClick={() => loadData(true)}
-            className="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 disabled:opacity-60 text-xs font-medium cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-medium disabled:opacity-60"
           >
-            {loading ? 'Refreshing...' : 'Refresh'}
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            {loading ? 'Refreshing...' : 'Refresh Data'}
           </button>
           <button
             type="button"
             onClick={handleLogout}
-            className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-sm font-medium cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-red-50 text-red-700 hover:bg-red-100 text-sm font-medium"
           >
+            <LogOut className="w-4 h-4" />
             Logout
           </button>
         </div>
-      </header>
+      </aside>
 
-      <nav className="bg-white border-b border-emerald-100 px-6 py-2 flex flex-wrap gap-2">
-        {(['overview', 'colleges', 'businesses', 'scraping', 'users'] as Tab[]).map((t) => (
-          <button
-            key={t}
-            onClick={() => {
-              setTab(t);
-              resetFilters();
-            }}
-            className={`px-4 py-2 rounded-lg text-sm font-medium capitalize transition ${
-              tab === t ? 'bg-[#064E3B] text-white shadow-sm' : 'text-emerald-800 hover:bg-emerald-50'
-            }`}
-          >
-            {t}
-            {t === 'colleges' && ` (${colleges.length})`}
-            {t === 'businesses' && ` (${businesses.length})`}
-            {t === 'users' && ` (${users.length})`}
-          </button>
-        ))}
-      </nav>
-
-      <main className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
-        {statusMsg && (
-          <div className="p-3 rounded-lg bg-emerald-100 border border-emerald-300 text-sm">
-            {statusMsg}
-          </div>
-        )}
-
-        {tab === 'overview' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-5 rounded-xl border border-emerald-100 shadow-sm">
-              <div className="text-sm text-emerald-700">Total Colleges</div>
-              <div className="text-3xl font-bold mt-1">{loading ? '...' : colleges.length}</div>
-              <div className="text-xs text-emerald-600 mt-1">{nonWebsiteColleges} without website</div>
-            </div>
-            <div className="bg-white p-5 rounded-xl border border-emerald-100 shadow-sm">
-              <div className="text-sm text-emerald-700">Total Businesses</div>
-              <div className="text-3xl font-bold mt-1">{loading ? '...' : businesses.length}</div>
-              <div className="text-xs text-emerald-600 mt-1">{nonWebsiteBusinesses} without website</div>
-            </div>
-            <div className="bg-white p-5 rounded-xl border border-emerald-100 shadow-sm">
-              <div className="text-sm text-emerald-700">Non-Website Leads</div>
-              <div className="text-3xl font-bold mt-1 text-amber-700">
-                {loading ? '...' : nonWebsiteBusinesses + nonWebsiteColleges}
-              </div>
-              <div className="text-xs text-emerald-600 mt-1">Prime web/app prospects</div>
-            </div>
-            <div className="bg-white p-5 rounded-xl border border-emerald-100 shadow-sm">
-              <div className="text-sm text-emerald-700">Recent Scrape Runs</div>
-              <div className="text-3xl font-bold mt-1">{loading ? '...' : scrapeRuns.length}</div>
-              <div className="text-xs text-emerald-600 mt-1">Live Serper.dev + OSM</div>
+      {/* Main Content Area */}
+      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen pb-20 lg:pb-6">
+        {/* Mobile Top Header */}
+        <header className="lg:hidden sticky top-0 z-20 bg-[#064E3B] text-white px-4 py-3 flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/logo.jpg"
+              alt="CraftTech Logo"
+              className="h-8 w-auto rounded bg-white p-0.5 object-contain"
+            />
+            <div>
+              <div className="font-bold text-sm leading-tight">CraftLeads</div>
+              <div className="text-[10px] text-emerald-200 capitalize">{tab}</div>
             </div>
           </div>
-        )}
-
-        {tab === 'scraping' && (
-          <div className="bg-white p-6 rounded-xl border border-emerald-100 shadow-sm space-y-4">
-            <h2 className="text-lg font-semibold">Run District Scrape</h2>
-            <p className="text-sm text-emerald-700">
-              Pulls real Tamil Nadu colleges and local businesses across multiple categories using Serper.dev (Google Maps) with OpenStreetMap fallback.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <input
-                type="text"
-                aria-label="District name"
-                value={district}
-                onChange={(e) => setDistrict(e.target.value)}
-                placeholder="District (e.g. Chennai, Coimbatore, Madurai)"
-                className="px-3 py-2 border border-emerald-200 rounded-lg text-sm w-64"
-              />
-              <button
-                type="button"
-                disabled={scrapingBusy}
-                onClick={() => handleRunScrape('college')}
-                className="px-4 py-2 bg-[#064E3B] text-white rounded-lg text-sm font-medium hover:bg-emerald-800 disabled:opacity-60"
-              >
-                {scrapingBusy ? 'Working...' : 'Scrape Colleges Only'}
-              </button>
-              <button
-                type="button"
-                disabled={scrapingBusy}
-                onClick={() => handleRunScrape('business')}
-                className="px-4 py-2 bg-teal-700 text-white rounded-lg text-sm font-medium hover:bg-teal-600 disabled:opacity-60"
-              >
-                {scrapingBusy ? 'Working...' : 'Scrape Businesses Only'}
-              </button>
-              <button
-                type="button"
-                disabled={scrapingBusy}
-                onClick={() => handleRunScrape('all')}
-                className="px-4 py-2 bg-emerald-700 text-white rounded-lg text-sm font-medium hover:bg-emerald-600 disabled:opacity-60"
-              >
-                {scrapingBusy ? 'Working...' : 'Scrape Both'}
-              </button>
-              <button
-                type="button"
-                disabled={scrapingBusy}
-                onClick={() => handleRunAllDistricts('all')}
-                className="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-700 disabled:opacity-60"
-              >
-                {scrapingBusy ? 'Working...' : 'Scrape All 10 Major TN Districts'}
-              </button>
-            </div>
-            <div className="pt-4">
-              <h3 className="text-sm font-semibold mb-2">Recent Scrape Runs</h3>
-              {scrapeRuns.length === 0 ? (
-                <p className="text-sm text-emerald-700">No scrape runs recorded yet.</p>
-              ) : (
-                <ul className="divide-y divide-emerald-100 text-sm">
-                  {scrapeRuns.slice(0, 15).map((run, idx) => (
-                    <li key={run.id || idx} className="py-2 flex justify-between">
-                      <span className="font-medium">{run.district}</span>
-                      <span className="text-emerald-800">
-                        {run.status}
-                        {typeof run.new_count === 'number' &&
-                          ` (+${run.new_count} new, ${run.updated_count || 0} updated)`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        )}
-
-        {tab === 'users' && (
-          <div className="space-y-6">
-            <form
-              onSubmit={handleCreateUser}
-              className="bg-white p-6 rounded-xl border border-emerald-100 shadow-sm space-y-4"
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => loadData(true)}
+              aria-label="Refresh"
+              className="p-2 rounded-lg bg-emerald-800 hover:bg-emerald-700 disabled:opacity-60"
             >
-              <h2 className="text-lg font-semibold">Create User Login Credentials</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <input
-                  type="text"
-                  required
-                  value={newUserName}
-                  onChange={(e) => setNewUserName(e.target.value)}
-                  placeholder="Full Name"
-                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm"
-                />
-                <input
-                  type="text"
-                  required
-                  value={newUserEmail}
-                  onChange={(e) => setNewUserEmail(e.target.value)}
-                  placeholder="Email or Username"
-                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm"
-                />
-                <input
-                  type="text"
-                  value={newUserPhone}
-                  onChange={(e) => setNewUserPhone(e.target.value)}
-                  placeholder="Phone (optional)"
-                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm"
-                />
-                <input
-                  type="password"
-                  required
-                  value={newUserPassword}
-                  onChange={(e) => setNewUserPassword(e.target.value)}
-                  placeholder="Temporary Password"
-                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm"
-                />
-                <select
-                  aria-label="User role"
-                  value={newUserRole}
-                  onChange={(e) => setNewUserRole(e.target.value as 'user' | 'admin')}
-                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm bg-white"
-                >
-                  <option value="user">User</option>
-                  <option value="admin">Admin</option>
-                </select>
-                <button
-                  type="submit"
-                  disabled={creatingUser}
-                  className="px-4 py-2 bg-[#064E3B] text-white rounded-lg text-sm font-medium hover:bg-emerald-800 disabled:opacity-60"
-                >
-                  {creatingUser ? 'Creating...' : 'Create User'}
-                </button>
-              </div>
-            </form>
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Logout"
+              className="p-2 rounded-lg bg-emerald-700 hover:bg-emerald-600"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </header>
 
-            <div className="bg-white p-6 rounded-xl border border-emerald-100 shadow-sm">
-              <h2 className="text-lg font-semibold mb-4">All Users ({users.length})</h2>
-              {users.length === 0 ? (
-                <p className="text-sm text-emerald-700">No users found.</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-left">
-                    <thead className="border-b border-emerald-100 text-emerald-700">
-                      <tr>
-                        <th className="py-2 pr-4">Name</th>
-                        <th className="py-2 pr-4">Email / Username</th>
-                        <th className="py-2 pr-4">Phone</th>
-                        <th className="py-2 pr-4">Role</th>
-                        <th className="py-2">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-emerald-50">
-                      {users.map((u, idx) => (
-                        <tr key={u.id || idx}>
-                          <td className="py-2 pr-4 font-medium">{u.name}</td>
-                          <td className="py-2 pr-4">{u.email}</td>
-                          <td className="py-2 pr-4">{u.phone || '—'}</td>
-                          <td className="py-2 pr-4 capitalize">{u.role}</td>
-                          <td className="py-2">
-                            <span
-                              className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                                u.is_active
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-rose-100 text-rose-700'
-                              }`}
-                            >
-                              {u.is_active ? 'Active' : 'Inactive'}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+        <main className="max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
+          {/* Page Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 capitalize">
+                {tab === 'overview' ? 'Dashboard Overview' : tab}
+              </h1>
+              <p className="text-sm text-slate-500">
+                Live Tamil Nadu leads powered by Serper.dev &amp; OpenStreetMap
+              </p>
             </div>
           </div>
-        )}
 
-        {(tab === 'colleges' || tab === 'businesses') && (
-          <div className="space-y-4">
-            {/* Filter Bar */}
-            <div className="bg-white p-4 rounded-xl border border-emerald-100 shadow-sm space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={`Search ${tab} by name, work, address, phone...`}
-                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm lg:col-span-2"
-                />
-                <select
-                  aria-label="Filter by district"
-                  value={districtFilter}
-                  onChange={(e) => setDistrictFilter(e.target.value)}
-                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm bg-white"
-                >
-                  <option value="all">All Districts</option>
-                  {districtOptions.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Filter by category"
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm bg-white"
-                >
-                  <option value="all">All Categories / Types</option>
-                  {categoryOptions.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Filter by website"
-                  value={websiteFilter}
-                  onChange={(e) => setWebsiteFilter(e.target.value as WebsiteFilter)}
-                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm bg-white"
-                >
-                  <option value="all">All Websites</option>
-                  <option value="no_website">No Website Only</option>
-                  <option value="has_website">Has Website</option>
-                </select>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={hasPhoneOnly}
-                    onChange={(e) => setHasPhoneOnly(e.target.checked)}
-                  />
-                  Has Phone Number Only
-                </label>
-                <div className="flex items-center gap-3">
-                  <span className="text-emerald-700">
-                    Showing <strong>{filteredList.length}</strong> of {activeList.length}
-                  </span>
-                  <button
-                    onClick={resetFilters}
-                    className="text-xs px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800"
-                  >
-                    Reset Filters
-                  </button>
+          {statusMsg && (
+            <div className="p-3.5 rounded-xl bg-[#ECFDF5] border border-emerald-200 text-sm text-[#064E3B] font-medium">
+              {statusMsg}
+            </div>
+          )}
+
+          {/* OVERVIEW TAB */}
+          {tab === 'overview' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                  <div className="flex items-center justify-between text-slate-500 text-sm">
+                    <span>Total Colleges</span>
+                    <GraduationCap className="w-5 h-5 text-[#064E3B]" />
+                  </div>
+                  <div className="text-3xl font-bold mt-2 text-slate-900">
+                    {loading && colleges.length === 0 ? '...' : colleges.length}
+                  </div>
+                  <div className="text-xs text-[#10B981] font-medium mt-1">
+                    {nonWebsiteColleges} without website
+                  </div>
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                  <div className="flex items-center justify-between text-slate-500 text-sm">
+                    <span>Total Businesses</span>
+                    <Building2 className="w-5 h-5 text-[#064E3B]" />
+                  </div>
+                  <div className="text-3xl font-bold mt-2 text-slate-900">
+                    {loading && businesses.length === 0 ? '...' : businesses.length}
+                  </div>
+                  <div className="text-xs text-[#10B981] font-medium mt-1">
+                    {nonWebsiteBusinesses} without website
+                  </div>
+                </div>
+
+                <div className="bg-[#FFFBEB] p-5 rounded-2xl border border-amber-200 shadow-sm">
+                  <div className="flex items-center justify-between text-amber-900 text-sm font-medium">
+                    <span>Leads Without Website</span>
+                    <AlertCircle className="w-5 h-5 text-[#F59E0B]" />
+                  </div>
+                  <div className="text-3xl font-bold mt-2 text-amber-950">
+                    {loading && businesses.length === 0 ? '...' : nonWebsiteBusinesses + nonWebsiteColleges}
+                  </div>
+                  <div className="text-xs text-amber-800 font-medium mt-1">
+                    High-value CraftTech prospects
+                  </div>
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                  <div className="flex items-center justify-between text-slate-500 text-sm">
+                    <span>Team Users</span>
+                    <Users className="w-5 h-5 text-[#064E3B]" />
+                  </div>
+                  <div className="text-3xl font-bold mt-2 text-slate-900">{users.length}</div>
+                  <div className="text-xs text-slate-500 mt-1">
+                    {latestScrapeRuns.length} districts scraped
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Cards Grid */}
-            {filteredList.length === 0 ? (
-              <div className="bg-white p-8 rounded-xl border border-emerald-100 text-center text-sm text-emerald-700">
-                No {tab} match your filters. Try resetting filters or running a scrape from the Scraping tab.
-              </div>
-            ) : (
-              <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredList.slice(0, visibleCount).map((item, idx) => {
-                  const whatTheyDo =
-                    item.category ||
-                    item.college_type ||
-                    item.business_size ||
-                    (tab === 'colleges' ? 'College / Institution' : 'Local Business');
-                  return (
-                    <div
-                      key={item.id || idx}
-                      className="bg-white p-5 rounded-xl border border-emerald-100 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3"
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-semibold text-base leading-snug text-[#064E3B]">
-                            {item.name}
-                          </h3>
-                          {item.rating && (
-                            <span className="shrink-0 text-xs font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                              ★ {item.rating}
-                              {item.review_count ? ` (${item.review_count})` : ''}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap gap-1.5">
-                          <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
-                            {whatTheyDo}
-                          </span>
-                          {item.district && (
-                            <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                              {item.district}
-                            </span>
-                          )}
-                          {!item.website && (
-                            <span className="text-xs px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-medium">
-                              No Website
-                            </span>
-                          )}
-                        </div>
-
-                        {item.address && (
-                          <p className="text-xs text-slate-600 leading-relaxed">{item.address}</p>
-                        )}
-                      </div>
-
-                      <div className="pt-3 border-t border-emerald-50 space-y-2 text-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          {item.phone ? (
-                            <div className="flex items-center gap-2">
-                              <a
-                                href={`tel:${item.phone}`}
-                                className="font-medium text-emerald-800 hover:underline"
-                              >
-                                📞 {item.phone}
-                              </a>
-                              <a
-                                href={`https://wa.me/${String(item.phone).replace(/[^0-9]/g, '')}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-2 py-0.5 rounded bg-green-100 hover:bg-green-200 text-green-800 font-medium"
-                              >
-                                WhatsApp
-                              </a>
-                            </div>
-                          ) : (
-                            <span className="text-slate-400">No phone</span>
-                          )}
-
-                          {item.website ? (
-                            <a
-                              href={item.website.startsWith('http') ? item.website : `https://${item.website}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-medium"
-                            >
-                              Visit Website →
-                            </a>
-                          ) : (
-                            <span className="text-rose-600 font-medium">Website opportunity</span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                          <div className="flex items-center gap-3">
-                            <a
-                              href={
-                                item.latitude && item.longitude
-                                  ? `https://www.google.com/maps/search/?api=1&query=${item.latitude},${item.longitude}`
-                                  : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                                      `${item.name || ''} ${item.address || item.district || 'Tamil Nadu'}`
-                                    )}`
-                              }
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-emerald-700 hover:underline font-medium"
-                            >
-                              📍 Google Maps
-                            </a>
-                            <a
-                              href={`https://www.google.com/search?q=${encodeURIComponent(
-                                `${item.name || ''} ${item.district || 'Tamil Nadu'} reviews`
-                              )}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-amber-700 hover:underline font-medium"
-                            >
-                              ⭐ View Reviews{item.review_count ? ` (${item.review_count})` : ''}
-                            </a>
-                          </div>
-                          {item.last_seen_at && (
-                            <span>Updated {new Date(item.last_seen_at).toLocaleDateString()}</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              {visibleCount < filteredList.length && (
-                <div className="text-center pt-2">
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-base font-semibold text-slate-900">Latest District Scrapes</h2>
                   <button
                     type="button"
-                    onClick={() => setVisibleCount((c) => c + 24)}
-                    className="px-5 py-2 bg-[#064E3B] text-white rounded-lg text-sm font-medium hover:bg-emerald-800"
+                    onClick={() => setTab('scraping')}
+                    className="text-xs font-semibold text-[#064E3B] hover:underline"
                   >
-                    Load More ({filteredList.length - visibleCount} remaining)
+                    Open Scraper →
                   </button>
                 </div>
-              )}
+                {latestScrapeRuns.length === 0 ? (
+                  <p className="text-sm text-slate-500">No scrape runs recorded yet.</p>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-sm">
+                    {latestScrapeRuns.slice(0, 8).map((run, idx) => (
+                      <div key={run.id || idx} className="py-2.5 flex flex-wrap justify-between gap-2">
+                        <span className="font-medium text-slate-900">{run.district}</span>
+                        <span className="text-xs font-mono text-slate-600">
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-sans font-semibold mr-2 ${
+                              run.status === 'success'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : run.status === 'failed'
+                                ? 'bg-red-50 text-red-700'
+                                : 'bg-amber-50 text-amber-700'
+                            }`}
+                          >
+                            {run.status}
+                          </span>
+                          {typeof run.new_count === 'number' &&
+                            `+${run.new_count} new · ${run.updated_count || 0} updated`}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        )}
-      </main>
+            </div>
+          )}
+
+          {/* SCRAPING TAB */}
+          {tab === 'scraping' && (
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">Run Live District Scrape</h2>
+                <p className="text-sm text-slate-500 mt-0.5">
+                  Fetch real Tamil Nadu colleges and businesses separately or together. Original saved data is always preserved.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5">
+                <input
+                  type="text"
+                  aria-label="District name"
+                  value={district}
+                  onChange={(e) => setDistrict(e.target.value)}
+                  placeholder="District (e.g. Chennai, Coimbatore)"
+                  className="px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-[#064E3B]"
+                />
+                <button
+                  type="button"
+                  disabled={scrapingBusy}
+                  onClick={() => handleRunScrape('college')}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-[#064E3B] text-white rounded-xl text-sm font-medium hover:bg-emerald-800 disabled:opacity-60"
+                >
+                  {scrapingBusy ? 'Working...' : 'Scrape Colleges Only'}
+                </button>
+                <button
+                  type="button"
+                  disabled={scrapingBusy}
+                  onClick={() => handleRunScrape('business')}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-teal-700 text-white rounded-xl text-sm font-medium hover:bg-teal-600 disabled:opacity-60"
+                >
+                  {scrapingBusy ? 'Working...' : 'Scrape Businesses Only'}
+                </button>
+                <button
+                  type="button"
+                  disabled={scrapingBusy}
+                  onClick={() => handleRunScrape('all')}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-[#10B981] text-[#022C22] rounded-xl text-sm font-semibold hover:bg-emerald-400 disabled:opacity-60"
+                >
+                  {scrapingBusy ? 'Working...' : 'Scrape Both'}
+                </button>
+                <button
+                  type="button"
+                  disabled={scrapingBusy}
+                  onClick={() => handleRunAllDistricts('all')}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-800 disabled:opacity-60"
+                >
+                  {scrapingBusy ? 'Working...' : 'Scrape All 10 Major TN Districts'}
+                </button>
+              </div>
+
+              <div className="pt-4 border-t border-slate-100">
+                <h3 className="text-sm font-semibold text-slate-900 mb-3">
+                  Recent Scrape Runs (Latest per District)
+                </h3>
+                {latestScrapeRuns.length === 0 ? (
+                  <p className="text-sm text-slate-500">No scrape runs recorded yet.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100 text-sm">
+                    {latestScrapeRuns.map((run, idx) => (
+                      <li key={run.id || idx} className="py-2.5 flex flex-wrap justify-between gap-2">
+                        <span className="font-medium text-slate-900">{run.district}</span>
+                        <span className="text-xs font-mono text-slate-600">
+                          {run.status}
+                          {typeof run.new_count === 'number' &&
+                            ` (+${run.new_count} new, ${run.updated_count || 0} updated)`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* USERS TAB */}
+          {tab === 'users' && (
+            <div className="space-y-6">
+              <form
+                onSubmit={handleCreateUser}
+                className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4"
+              >
+                <div className="flex items-center gap-2">
+                  <UserPlus className="w-5 h-5 text-[#064E3B]" />
+                  <h2 className="text-lg font-semibold text-slate-900">Create User Login Credentials</h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={newUserName}
+                    onChange={(e) => setNewUserName(e.target.value)}
+                    placeholder="Full Name"
+                    className="px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={newUserEmail}
+                    onChange={(e) => setNewUserEmail(e.target.value)}
+                    placeholder="Email or Username"
+                    className="px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={newUserPhone}
+                    onChange={(e) => setNewUserPhone(e.target.value)}
+                    placeholder="Phone (optional)"
+                    className="px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm"
+                  />
+                  <input
+                    type="password"
+                    required
+                    value={newUserPassword}
+                    onChange={(e) => setNewUserPassword(e.target.value)}
+                    placeholder="Temporary Password"
+                    className="px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm"
+                  />
+                  <select
+                    aria-label="User role"
+                    value={newUserRole}
+                    onChange={(e) => setNewUserRole(e.target.value as 'user' | 'admin')}
+                    className="px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-white"
+                  >
+                    <option value="user">User</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={creatingUser}
+                    className="px-4 py-2.5 bg-[#064E3B] text-white rounded-xl text-sm font-semibold hover:bg-emerald-800 disabled:opacity-60"
+                  >
+                    {creatingUser ? 'Creating...' : 'Create User'}
+                  </button>
+                </div>
+              </form>
+
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <h2 className="text-base font-semibold text-slate-900 mb-4">
+                  All Users ({users.length})
+                </h2>
+                {users.length === 0 ? (
+                  <p className="text-sm text-slate-500">No users found.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                      <thead className="border-b border-slate-200 text-slate-500 text-xs uppercase">
+                        <tr>
+                          <th className="py-2.5 pr-4">Name</th>
+                          <th className="py-2.5 pr-4">Email / Username</th>
+                          <th className="py-2.5 pr-4">Phone</th>
+                          <th className="py-2.5 pr-4">Role</th>
+                          <th className="py-2.5">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {users.map((u, idx) => (
+                          <tr key={u.id || idx}>
+                            <td className="py-3 pr-4 font-medium text-slate-900">{u.name}</td>
+                            <td className="py-3 pr-4 text-slate-600">{u.email}</td>
+                            <td className="py-3 pr-4 text-slate-600">{u.phone || '—'}</td>
+                            <td className="py-3 pr-4 capitalize">{u.role}</td>
+                            <td className="py-3">
+                              <span
+                                className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${
+                                  u.is_active
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : 'bg-red-50 text-red-700'
+                                }`}
+                              >
+                                {u.is_active ? 'Active' : 'Inactive'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* COLLEGES & BUSINESSES TABS */}
+          {(tab === 'colleges' || tab === 'businesses') && (
+            <div className="space-y-4">
+              {/* Filter Bar */}
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  <div className="relative lg:col-span-2">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={search}
+                      onChange={(e) => {
+                        setSearch(e.target.value);
+                        setVisibleCount(24);
+                      }}
+                      placeholder={`Search ${tab} by name, work, address, phone...`}
+                      className="w-full pl-10 pr-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#064E3B]"
+                    />
+                  </div>
+                  <select
+                    aria-label="Filter by district"
+                    value={districtFilter}
+                    onChange={(e) => {
+                      setDistrictFilter(e.target.value);
+                      setVisibleCount(24);
+                    }}
+                    className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white"
+                  >
+                    <option value="all">All Districts</option>
+                    {districtOptions.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Filter by category"
+                    value={categoryFilter}
+                    onChange={(e) => {
+                      setCategoryFilter(e.target.value);
+                      setVisibleCount(24);
+                    }}
+                    className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white"
+                  >
+                    <option value="all">All Categories</option>
+                    {categoryOptions.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Filter by website"
+                    value={websiteFilter}
+                    onChange={(e) => {
+                      setWebsiteFilter(e.target.value as WebsiteFilter);
+                      setVisibleCount(24);
+                    }}
+                    className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white"
+                  >
+                    <option value="all">All Websites</option>
+                    <option value="no_website">No Website Only</option>
+                    <option value="has_website">Has Website</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                  <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={hasPhoneOnly}
+                      onChange={(e) => setHasPhoneOnly(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    Has Phone Number Only
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <span className="text-slate-600">
+                      Showing <strong className="text-slate-900">{filteredList.length}</strong> of{' '}
+                      {activeList.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Lead Cards Grid */}
+              {filteredList.length === 0 ? (
+                <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">
+                  No {tab} match your filters. Try resetting filters or running a scrape.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    {filteredList.slice(0, visibleCount).map((item, idx) => {
+                      const whatTheyDo =
+                        item.category ||
+                        item.college_type ||
+                        item.business_size ||
+                        (tab === 'colleges' ? 'College / Institution' : 'Local Business');
+                      return (
+                        <div
+                          key={item.id || idx}
+                          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-4"
+                        >
+                          <div className="space-y-2.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <h3 className="font-semibold text-base leading-snug text-slate-900">
+                                {item.name}
+                              </h3>
+                              {item.rating && (
+                                <span className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-[#FFFBEB] text-amber-800 border border-amber-200">
+                                  <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                                  {item.rating}
+                                  {item.review_count ? ` (${item.review_count})` : ''}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap gap-1.5">
+                              <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#064E3B] border border-emerald-200 font-medium">
+                                {whatTheyDo}
+                              </span>
+                              {item.district && (
+                                <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">
+                                  {item.district}
+                                </span>
+                              )}
+                              {!item.website && (
+                                <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#FEF2F2] text-[#B91C1C] border border-red-200 font-semibold">
+                                  No Website – Opportunity
+                                </span>
+                              )}
+                            </div>
+
+                            {item.address && (
+                              <p className="text-xs text-slate-500 leading-relaxed">{item.address}</p>
+                            )}
+                          </div>
+
+                          <div className="pt-3 border-t border-slate-100 space-y-2.5 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              {item.phone ? (
+                                <div className="flex items-center gap-2">
+                                  <a
+                                    href={`tel:${item.phone}`}
+                                    className="inline-flex items-center gap-1 font-mono font-medium text-slate-800 hover:text-[#064E3B]"
+                                  >
+                                    <Phone className="w-3.5 h-3.5 text-[#064E3B]" />
+                                    {item.phone}
+                                  </a>
+                                  <a
+                                    href={`https://wa.me/${String(item.phone).replace(/[^0-9]/g, '')}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#D1FAE5] hover:bg-emerald-200 text-[#065F46] font-semibold"
+                                  >
+                                    <MessageCircle className="w-3 h-3" />
+                                    WhatsApp
+                                  </a>
+                                </div>
+                              ) : (
+                                <span className="text-slate-400">No phone</span>
+                              )}
+
+                              {item.website && (
+                                <a
+                                  href={
+                                    item.website.startsWith('http')
+                                      ? item.website
+                                      : `https://${item.website}`
+                                  }
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium"
+                                >
+                                  <Globe className="w-3 h-3" />
+                                  Website
+                                </a>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                              <div className="flex items-center gap-3">
+                                <a
+                                  href={
+                                    item.latitude && item.longitude
+                                      ? `https://www.google.com/maps/search/?api=1&query=${item.latitude},${item.longitude}`
+                                      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                                          `${item.name || ''} ${item.address || item.district || 'Tamil Nadu'}`
+                                        )}`
+                                  }
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[#064E3B] hover:underline font-medium"
+                                >
+                                  <MapPin className="w-3 h-3" />
+                                  Maps
+                                </a>
+                                <a
+                                  href={`https://www.google.com/search?q=${encodeURIComponent(
+                                    `${item.name || ''} ${item.district || 'Tamil Nadu'} reviews`
+                                  )}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-amber-700 hover:underline font-medium"
+                                >
+                                  <Star className="w-3 h-3" />
+                                  Reviews{item.review_count ? ` (${item.review_count})` : ''}
+                                </a>
+                              </div>
+                              {item.last_seen_at && (
+                                <span className="font-mono">
+                                  {new Date(item.last_seen_at).toLocaleDateString()}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {visibleCount < filteredList.length && (
+                    <div className="text-center pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCount((c) => c + 24)}
+                        className="px-5 py-2.5 bg-[#064E3B] text-white rounded-xl text-sm font-semibold hover:bg-emerald-800"
+                      >
+                        Load More ({filteredList.length - visibleCount} remaining)
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 px-1 py-1.5 shadow-lg">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setTab(item.id);
+                resetFilters();
+              }}
+              className={`flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-medium ${
+                active ? 'text-[#064E3B] bg-[#ECFDF5]' : 'text-slate-500'
+              }`}
+            >
+              <Icon className="w-4 h-4 mb-0.5" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

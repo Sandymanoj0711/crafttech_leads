@@ -43,7 +43,14 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-[#F0FDF4] text-[#064E3B]">
       <header className="bg-[#064E3B] text-white px-6 py-4 flex items-center justify-between">
-        <h1 className="text-xl font-bold">CraftLeads Dashboard</h1>
+        <div className="flex items-center gap-3">
+          <img
+            src="/logo.jpg"
+            alt="CraftTech Logo"
+            className="h-10 w-auto rounded-lg bg-white p-1 object-contain"
+          />
+          <h1 className="text-xl font-bold">CraftLeads Dashboard</h1>
+        </div>
         <button
           onClick={handleLogout}
           className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-sm font-medium"

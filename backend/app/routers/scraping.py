@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
@@ -53,6 +54,19 @@ def admin_run_district(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=5)
+    already_running = (
+        db.query(ScrapeRun)
+        .filter(
+            ScrapeRun.district == district,
+            ScrapeRun.status == "running",
+            ScrapeRun.started_at >= cutoff,
+        )
+        .first()
+    )
+    if already_running:
+        return {"message": f"Scrape for {district} is already running. Original data is preserved."}
+
     background_tasks.add_task(scrape_district, district, target)
     log_activity(db, admin, "refresh", "district", f"{district}:{target}", {"by": "admin"}, request)
     return {"message": f"Started live {target} scrape for {district}. Refresh in a few seconds."}

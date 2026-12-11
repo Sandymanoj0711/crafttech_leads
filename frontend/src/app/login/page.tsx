@@ -69,9 +69,16 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#F0FDF4]">
       <div className="lg:w-1/2 bg-[#064E3B] text-white p-10 flex flex-col justify-between">
-        <div>
-          <div className="text-2xl font-bold">CraftLeads</div>
-          <div className="text-xs text-emerald-200">Craft • Build • Innovate</div>
+        <div className="flex items-center gap-3">
+          <img
+            src="/logo.jpg"
+            alt="CraftTech Logo"
+            className="h-12 w-auto rounded-lg bg-white p-1 object-contain"
+          />
+          <div>
+            <div className="text-2xl font-bold">CraftLeads</div>
+            <div className="text-xs text-emerald-200">Craft • Build • Innovate</div>
+          </div>
         </div>
         <h1 className="text-3xl font-bold max-w-md">
           Hourly Tamil Nadu Colleges, Business Clients &amp; Web/App Requests.
