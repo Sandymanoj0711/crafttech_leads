@@ -30,6 +30,8 @@ export default function AdminOverviewPage() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [websiteFilter, setWebsiteFilter] = useState<WebsiteFilter>('all');
   const [hasPhoneOnly, setHasPhoneOnly] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(24);
+  const [scrapingBusy, setScrapingBusy] = useState(false);
 
   const resetFilters = () => {
     setSearch('');
@@ -37,6 +39,7 @@ export default function AdminOverviewPage() {
     setCategoryFilter('all');
     setWebsiteFilter('all');
     setHasPhoneOnly(false);
+    setVisibleCount(24);
   };
 
   const loadData = async (showFeedback = false) => {
@@ -74,29 +77,37 @@ export default function AdminOverviewPage() {
   }, [router]);
 
   const handleRunScrape = async (target: 'all' | 'college' | 'business' = 'all') => {
-    setStatusMsg('');
+    setStatusMsg(`Starting ${target} scrape for ${district}...`);
+    setScrapingBusy(true);
     try {
       const res = await apiFetch<{ message: string }>(
         `/admin/scraping/${encodeURIComponent(district)}/run?target=${target}`,
         { method: 'POST' }
       );
       setStatusMsg(res.message || `Started live ${target} scrape for ${district}`);
-      loadData();
+      const s = await apiFetch<any>('/admin/scraping').catch(() => []);
+      setScrapeRuns(Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : []);
     } catch (err: any) {
       setStatusMsg(err.message || 'Failed to queue scrape');
+    } finally {
+      setScrapingBusy(false);
     }
   };
 
   const handleRunAllDistricts = async (target: 'all' | 'college' | 'business' = 'all') => {
-    setStatusMsg('');
+    setStatusMsg('Starting live scrape for 10 major Tamil Nadu districts...');
+    setScrapingBusy(true);
     try {
       const res = await apiFetch<{ message: string }>(`/admin/scraping/all/run?target=${target}`, {
         method: 'POST',
       });
       setStatusMsg(res.message || `Started live ${target} scrape for major Tamil Nadu districts.`);
-      loadData();
+      const s = await apiFetch<any>('/admin/scraping').catch(() => []);
+      setScrapeRuns(Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : []);
     } catch (err: any) {
       setStatusMsg(err.message || 'Failed to start bulk scrape');
+    } finally {
+      setScrapingBusy(false);
     }
   };
 
@@ -121,7 +132,8 @@ export default function AdminOverviewPage() {
       setNewUserPhone('');
       setNewUserPassword('');
       setNewUserRole('user');
-      loadData();
+      const u = await apiFetch<any>('/admin/users').catch(() => []);
+      setUsers(Array.isArray(u) ? u : Array.isArray(u?.items) ? u.items : []);
     } catch (err: any) {
       setStatusMsg(err.message || 'Failed to create user');
     } finally {
@@ -275,28 +287,36 @@ export default function AdminOverviewPage() {
                 className="px-3 py-2 border border-emerald-200 rounded-lg text-sm w-64"
               />
               <button
+                type="button"
+                disabled={scrapingBusy}
                 onClick={() => handleRunScrape('college')}
-                className="px-4 py-2 bg-[#064E3B] text-white rounded-lg text-sm font-medium hover:bg-emerald-800"
+                className="px-4 py-2 bg-[#064E3B] text-white rounded-lg text-sm font-medium hover:bg-emerald-800 disabled:opacity-60"
               >
-                Scrape Colleges Only
+                {scrapingBusy ? 'Working...' : 'Scrape Colleges Only'}
               </button>
               <button
+                type="button"
+                disabled={scrapingBusy}
                 onClick={() => handleRunScrape('business')}
-                className="px-4 py-2 bg-teal-700 text-white rounded-lg text-sm font-medium hover:bg-teal-600"
+                className="px-4 py-2 bg-teal-700 text-white rounded-lg text-sm font-medium hover:bg-teal-600 disabled:opacity-60"
               >
-                Scrape Businesses Only
+                {scrapingBusy ? 'Working...' : 'Scrape Businesses Only'}
               </button>
               <button
+                type="button"
+                disabled={scrapingBusy}
                 onClick={() => handleRunScrape('all')}
-                className="px-4 py-2 bg-emerald-700 text-white rounded-lg text-sm font-medium hover:bg-emerald-600"
+                className="px-4 py-2 bg-emerald-700 text-white rounded-lg text-sm font-medium hover:bg-emerald-600 disabled:opacity-60"
               >
-                Scrape Both
+                {scrapingBusy ? 'Working...' : 'Scrape Both'}
               </button>
               <button
+                type="button"
+                disabled={scrapingBusy}
                 onClick={() => handleRunAllDistricts('all')}
-                className="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-700"
+                className="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-700 disabled:opacity-60"
               >
-                Scrape All 10 Major TN Districts
+                {scrapingBusy ? 'Working...' : 'Scrape All 10 Major TN Districts'}
               </button>
             </div>
             <div className="pt-4">
@@ -501,8 +521,9 @@ export default function AdminOverviewPage() {
                 No {tab} match your filters. Try resetting filters or running a scrape from the Scraping tab.
               </div>
             ) : (
+              <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredList.map((item, idx) => {
+                {filteredList.slice(0, visibleCount).map((item, idx) => {
                   const whatTheyDo =
                     item.category ||
                     item.college_type ||
@@ -619,6 +640,18 @@ export default function AdminOverviewPage() {
                     </div>
                   );
                 })}
+              </div>
+              {visibleCount < filteredList.length && (
+                <div className="text-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((c) => c + 24)}
+                    className="px-5 py-2 bg-[#064E3B] text-white rounded-lg text-sm font-medium hover:bg-emerald-800"
+                  >
+                    Load More ({filteredList.length - visibleCount} remaining)
+                  </button>
+                </div>
+              )}
               </div>
             )}
           </div>
