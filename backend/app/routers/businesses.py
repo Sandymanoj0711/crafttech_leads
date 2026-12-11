@@ -62,7 +62,7 @@ def list_businesses(
     min_rating: Optional[float] = None,
     only_new: Optional[bool] = None,
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=100),
+    page_size: int = Query(default=200, ge=1, le=1000),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):

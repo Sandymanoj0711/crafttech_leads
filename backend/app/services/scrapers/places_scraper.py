@@ -19,42 +19,64 @@ FIELD_MASK = (
 
 
 def _fetch_from_serper(district: str, query_type: str) -> list[dict]:
-    """Fetch colleges or local businesses from Serper.dev Places API."""
-    text_query = (
-        f"colleges in {district}, Tamil Nadu"
+    """Fetch colleges or local businesses from Serper.dev Places API across multiple queries/pages."""
+    queries = (
+        [
+            f"colleges in {district}, Tamil Nadu",
+            f"engineering arts science colleges in {district}, Tamil Nadu",
+            f"polytechnic nursing management colleges in {district}, Tamil Nadu",
+        ]
         if query_type == "college"
-        else f"local businesses in {district}, Tamil Nadu"
+        else [
+            f"local businesses in {district}, Tamil Nadu",
+            f"shops and showrooms in {district}, Tamil Nadu",
+            f"clinics hospitals salons in {district}, Tamil Nadu",
+            f"restaurants hotels textiles in {district}, Tamil Nadu",
+        ]
     )
     headers = {
         "X-API-KEY": settings.SERPER_API_KEY,
         "Content-Type": "application/json",
     }
-    with httpx.Client(timeout=15.0) as client:
-        resp = client.post(SERPER_PLACES_URL, headers=headers, json={"q": text_query, "gl": "in"})
-        resp.raise_for_status()
-        raw_places = resp.json().get("places", [])
 
+    seen_ids: set[str] = set()
     places: list[dict] = []
-    for p in raw_places:
-        cid = p.get("cid") or p.get("position")
-        name = p.get("title")
-        if not cid or not name:
-            continue
-        lat, lon = p.get("latitude"), p.get("longitude")
-        category = p.get("category")
-        places.append(
-            {
-                "id": f"serper:{cid}",
-                "displayName": {"text": name},
-                "formattedAddress": p.get("address"),
-                "nationalPhoneNumber": p.get("phoneNumber"),
-                "websiteUri": p.get("website"),
-                "rating": p.get("rating"),
-                "userRatingCount": p.get("ratingCount"),
-                "location": {"latitude": lat, "longitude": lon} if lat and lon else {},
-                "types": [category] if category else [],
-            }
-        )
+    with httpx.Client(timeout=15.0) as client:
+        for text_query in queries:
+            for page in (1, 2):
+                resp = client.post(
+                    SERPER_PLACES_URL,
+                    headers=headers,
+                    json={"q": text_query, "gl": "in", "page": page},
+                )
+                resp.raise_for_status()
+                raw_places = resp.json().get("places", [])
+                if not raw_places:
+                    break
+                for p in raw_places:
+                    cid = p.get("cid") or f"{p.get('title')}:{p.get('address')}"
+                    name = p.get("title")
+                    if not cid or not name:
+                        continue
+                    place_id = f"serper:{cid}"
+                    if place_id in seen_ids:
+                        continue
+                    seen_ids.add(place_id)
+                    lat, lon = p.get("latitude"), p.get("longitude")
+                    category = p.get("category")
+                    places.append(
+                        {
+                            "id": place_id,
+                            "displayName": {"text": name},
+                            "formattedAddress": p.get("address"),
+                            "nationalPhoneNumber": p.get("phoneNumber"),
+                            "websiteUri": p.get("website"),
+                            "rating": p.get("rating"),
+                            "userRatingCount": p.get("ratingCount"),
+                            "location": {"latitude": lat, "longitude": lon} if lat and lon else {},
+                            "types": [category] if category else [],
+                        }
+                    )
     return places
 
 

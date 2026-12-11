@@ -17,8 +17,8 @@ export default function DashboardPage() {
       return;
     }
     Promise.all([
-      apiFetch<any>('/colleges').catch(() => []),
-      apiFetch<any>('/businesses').catch(() => []),
+      apiFetch<any>('/colleges?page_size=500').catch(() => []),
+      apiFetch<any>('/businesses?page_size=500').catch(() => []),
     ]).then(([c, b]) => {
       setColleges(Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : []);
       setBusinesses(Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : []);

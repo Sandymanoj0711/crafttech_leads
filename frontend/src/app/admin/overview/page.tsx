@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 
 type Tab = 'overview' | 'colleges' | 'businesses' | 'scraping';
+type WebsiteFilter = 'all' | 'no_website' | 'has_website';
 
 export default function AdminOverviewPage() {
   const router = useRouter();
@@ -13,16 +14,30 @@ export default function AdminOverviewPage() {
   const [businesses, setBusinesses] = useState<any[]>([]);
   const [scrapeRuns, setScrapeRuns] = useState<any[]>([]);
   const [district, setDistrict] = useState('Chennai');
-  const [noWebsiteOnly, setNoWebsiteOnly] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [loading, setLoading] = useState(true);
+
+  // Shared filter state
+  const [search, setSearch] = useState('');
+  const [districtFilter, setDistrictFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [websiteFilter, setWebsiteFilter] = useState<WebsiteFilter>('all');
+  const [hasPhoneOnly, setHasPhoneOnly] = useState(false);
+
+  const resetFilters = () => {
+    setSearch('');
+    setDistrictFilter('all');
+    setCategoryFilter('all');
+    setWebsiteFilter('all');
+    setHasPhoneOnly(false);
+  };
 
   const loadData = async () => {
     setLoading(true);
     try {
       const [c, b, s] = await Promise.all([
-        apiFetch<any>('/colleges').catch(() => []),
-        apiFetch<any>('/businesses').catch(() => []),
+        apiFetch<any>('/colleges?page_size=500').catch(() => []),
+        apiFetch<any>('/businesses?page_size=500').catch(() => []),
         apiFetch<any>('/admin/scraping').catch(() => []),
       ]);
       setColleges(Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : []);
@@ -48,10 +63,23 @@ export default function AdminOverviewPage() {
       const res = await apiFetch<{ message: string }>(`/admin/scraping/${encodeURIComponent(district)}/run`, {
         method: 'POST',
       });
-      setStatusMsg(res.message || `Queued scrape for ${district}`);
+      setStatusMsg(res.message || `Started live scrape for ${district}`);
       loadData();
     } catch (err: any) {
       setStatusMsg(err.message || 'Failed to queue scrape');
+    }
+  };
+
+  const handleRunAllDistricts = async () => {
+    setStatusMsg('');
+    try {
+      const res = await apiFetch<{ message: string }>('/admin/scraping/all/run', {
+        method: 'POST',
+      });
+      setStatusMsg(res.message || 'Started live scrape for major Tamil Nadu districts.');
+      loadData();
+    } catch (err: any) {
+      setStatusMsg(err.message || 'Failed to start bulk scrape');
     }
   };
 
@@ -62,9 +90,44 @@ export default function AdminOverviewPage() {
     router.push('/login');
   };
 
-  const filteredBusinesses = noWebsiteOnly
-    ? businesses.filter((b) => !b.website)
-    : businesses;
+  const activeList = tab === 'colleges' ? colleges : businesses;
+
+  const districtOptions = useMemo(() => {
+    const set = new Set<string>();
+    activeList.forEach((item) => {
+      if (item.district) set.add(item.district);
+    });
+    return Array.from(set).sort();
+  }, [activeList]);
+
+  const categoryOptions = useMemo(() => {
+    const set = new Set<string>();
+    activeList.forEach((item) => {
+      const cat = item.category || item.college_type || item.business_size;
+      if (cat) set.add(cat);
+    });
+    return Array.from(set).sort();
+  }, [activeList]);
+
+  const filteredList = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return activeList.filter((item) => {
+      const cat = item.category || item.college_type || item.business_size || '';
+      if (districtFilter !== 'all' && item.district !== districtFilter) return false;
+      if (categoryFilter !== 'all' && cat !== categoryFilter) return false;
+      if (websiteFilter === 'no_website' && item.website) return false;
+      if (websiteFilter === 'has_website' && !item.website) return false;
+      if (hasPhoneOnly && !item.phone) return false;
+      if (q) {
+        const hay = `${item.name || ''} ${cat} ${item.address || ''} ${item.district || ''} ${item.phone || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [activeList, search, districtFilter, categoryFilter, websiteFilter, hasPhoneOnly]);
+
+  const nonWebsiteBusinesses = businesses.filter((b) => !b.website).length;
+  const nonWebsiteColleges = colleges.filter((c) => !c.website).length;
 
   return (
     <div className="min-h-screen bg-[#F0FDF4] text-[#064E3B]">
@@ -73,29 +136,42 @@ export default function AdminOverviewPage() {
           <h1 className="text-xl font-bold">CraftLeads Admin</h1>
           <p className="text-xs text-emerald-200">Tamil Nadu Colleges &amp; Business Leads</p>
         </div>
-        <button
-          onClick={handleLogout}
-          className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-sm font-medium"
-        >
-          Logout
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={loadData}
+            className="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-xs font-medium"
+          >
+            Refresh
+          </button>
+          <button
+            onClick={handleLogout}
+            className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-sm font-medium"
+          >
+            Logout
+          </button>
+        </div>
       </header>
 
-      <nav className="bg-white border-b border-emerald-100 px-6 py-2 flex gap-2 overflow-x-auto">
+      <nav className="bg-white border-b border-emerald-100 px-6 py-2 flex flex-wrap gap-2">
         {(['overview', 'colleges', 'businesses', 'scraping'] as Tab[]).map((t) => (
           <button
             key={t}
-            onClick={() => setTab(t)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium capitalize ${
-              tab === t ? 'bg-[#064E3B] text-white' : 'text-emerald-800 hover:bg-emerald-50'
+            onClick={() => {
+              setTab(t);
+              resetFilters();
+            }}
+            className={`px-4 py-2 rounded-lg text-sm font-medium capitalize transition ${
+              tab === t ? 'bg-[#064E3B] text-white shadow-sm' : 'text-emerald-800 hover:bg-emerald-50'
             }`}
           >
             {t}
+            {t === 'colleges' && ` (${colleges.length})`}
+            {t === 'businesses' && ` (${businesses.length})`}
           </button>
         ))}
       </nav>
 
-      <main className="max-w-6xl mx-auto p-6 space-y-6">
+      <main className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
         {statusMsg && (
           <div className="p-3 rounded-lg bg-emerald-100 border border-emerald-300 text-sm">
             {statusMsg}
@@ -103,20 +179,28 @@ export default function AdminOverviewPage() {
         )}
 
         {tab === 'overview' && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-xl border border-emerald-100 shadow-sm">
               <div className="text-sm text-emerald-700">Total Colleges</div>
               <div className="text-3xl font-bold mt-1">{loading ? '...' : colleges.length}</div>
+              <div className="text-xs text-emerald-600 mt-1">{nonWebsiteColleges} without website</div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-emerald-100 shadow-sm">
               <div className="text-sm text-emerald-700">Total Businesses</div>
               <div className="text-3xl font-bold mt-1">{loading ? '...' : businesses.length}</div>
+              <div className="text-xs text-emerald-600 mt-1">{nonWebsiteBusinesses} without website</div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-emerald-100 shadow-sm">
-              <div className="text-sm text-emerald-700">Non-Website Businesses</div>
-              <div className="text-3xl font-bold mt-1">
-                {loading ? '...' : businesses.filter((b) => !b.website).length}
+              <div className="text-sm text-emerald-700">Non-Website Leads</div>
+              <div className="text-3xl font-bold mt-1 text-amber-700">
+                {loading ? '...' : nonWebsiteBusinesses + nonWebsiteColleges}
               </div>
+              <div className="text-xs text-emerald-600 mt-1">Prime web/app prospects</div>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-emerald-100 shadow-sm">
+              <div className="text-sm text-emerald-700">Recent Scrape Runs</div>
+              <div className="text-3xl font-bold mt-1">{loading ? '...' : scrapeRuns.length}</div>
+              <div className="text-xs text-emerald-600 mt-1">Live Serper.dev + OSM</div>
             </div>
           </div>
         )}
@@ -124,19 +208,29 @@ export default function AdminOverviewPage() {
         {tab === 'scraping' && (
           <div className="bg-white p-6 rounded-xl border border-emerald-100 shadow-sm space-y-4">
             <h2 className="text-lg font-semibold">Run District Scrape</h2>
+            <p className="text-sm text-emerald-700">
+              Pulls real Tamil Nadu colleges and local businesses across multiple categories using Serper.dev (Google Maps) with OpenStreetMap fallback.
+            </p>
             <div className="flex flex-wrap gap-3">
               <input
                 type="text"
+                aria-label="District name"
                 value={district}
                 onChange={(e) => setDistrict(e.target.value)}
-                placeholder="District (e.g. Chennai, Coimbatore)"
-                className="px-3 py-2 border border-emerald-200 rounded-lg text-sm"
+                placeholder="District (e.g. Chennai, Coimbatore, Madurai)"
+                className="px-3 py-2 border border-emerald-200 rounded-lg text-sm w-64"
               />
               <button
                 onClick={handleRunScrape}
                 className="px-4 py-2 bg-[#064E3B] text-white rounded-lg text-sm font-medium hover:bg-emerald-800"
               >
-                Run Scrape
+                Run District Scrape
+              </button>
+              <button
+                onClick={handleRunAllDistricts}
+                className="px-4 py-2 bg-emerald-700 text-white rounded-lg text-sm font-medium hover:bg-emerald-600"
+              >
+                Scrape All 10 Major TN Districts
               </button>
             </div>
             <div className="pt-4">
@@ -147,10 +241,11 @@ export default function AdminOverviewPage() {
                 <ul className="divide-y divide-emerald-100 text-sm">
                   {scrapeRuns.slice(0, 15).map((run, idx) => (
                     <li key={run.id || idx} className="py-2 flex justify-between">
-                      <span>{run.district}</span>
-                      <span className="font-medium">
+                      <span className="font-medium">{run.district}</span>
+                      <span className="text-emerald-800">
                         {run.status}
-                        {typeof run.new_count === 'number' && ` (+${run.new_count} new, ${run.updated_count || 0} updated)`}
+                        {typeof run.new_count === 'number' &&
+                          ` (+${run.new_count} new, ${run.updated_count || 0} updated)`}
                       </span>
                     </li>
                   ))}
@@ -160,75 +255,190 @@ export default function AdminOverviewPage() {
           </div>
         )}
 
-        {tab === 'colleges' && (
-          <div className="bg-white p-6 rounded-xl border border-emerald-100 shadow-sm">
-            <h2 className="text-lg font-semibold mb-4">Colleges ({colleges.length})</h2>
-            {colleges.length === 0 ? (
-              <p className="text-sm text-emerald-700">No colleges found. Run a scrape from the Scraping tab.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="border-b border-emerald-100 text-emerald-700">
-                    <tr>
-                      <th className="py-2 pr-4">Name</th>
-                      <th className="py-2 pr-4">District</th>
-                      <th className="py-2 pr-4">Phone</th>
-                      <th className="py-2">Website</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-emerald-50">
-                    {colleges.map((c, idx) => (
-                      <tr key={c.id || idx}>
-                        <td className="py-2 pr-4 font-medium">{c.name}</td>
-                        <td className="py-2 pr-4">{c.district}</td>
-                        <td className="py-2 pr-4">{c.phone || '—'}</td>
-                        <td className="py-2">{c.website || '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === 'businesses' && (
-          <div className="bg-white p-6 rounded-xl border border-emerald-100 shadow-sm space-y-4">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <h2 className="text-lg font-semibold">Businesses ({filteredBusinesses.length})</h2>
-              <label className="flex items-center gap-2 text-sm">
+        {(tab === 'colleges' || tab === 'businesses') && (
+          <div className="space-y-4">
+            {/* Filter Bar */}
+            <div className="bg-white p-4 rounded-xl border border-emerald-100 shadow-sm space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <input
-                  type="checkbox"
-                  checked={noWebsiteOnly}
-                  onChange={(e) => setNoWebsiteOnly(e.target.checked)}
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={`Search ${tab} by name, work, address, phone...`}
+                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm lg:col-span-2"
                 />
-                Non-website only
-              </label>
+                <select
+                  aria-label="Filter by district"
+                  value={districtFilter}
+                  onChange={(e) => setDistrictFilter(e.target.value)}
+                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm bg-white"
+                >
+                  <option value="all">All Districts</option>
+                  {districtOptions.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter by category"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm bg-white"
+                >
+                  <option value="all">All Categories / Types</option>
+                  {categoryOptions.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter by website"
+                  value={websiteFilter}
+                  onChange={(e) => setWebsiteFilter(e.target.value as WebsiteFilter)}
+                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm bg-white"
+                >
+                  <option value="all">All Websites</option>
+                  <option value="no_website">No Website Only</option>
+                  <option value="has_website">Has Website</option>
+                </select>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={hasPhoneOnly}
+                    onChange={(e) => setHasPhoneOnly(e.target.checked)}
+                  />
+                  Has Phone Number Only
+                </label>
+                <div className="flex items-center gap-3">
+                  <span className="text-emerald-700">
+                    Showing <strong>{filteredList.length}</strong> of {activeList.length}
+                  </span>
+                  <button
+                    onClick={resetFilters}
+                    className="text-xs px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800"
+                  >
+                    Reset Filters
+                  </button>
+                </div>
+              </div>
             </div>
-            {filteredBusinesses.length === 0 ? (
-              <p className="text-sm text-emerald-700">No businesses found.</p>
+
+            {/* Cards Grid */}
+            {filteredList.length === 0 ? (
+              <div className="bg-white p-8 rounded-xl border border-emerald-100 text-center text-sm text-emerald-700">
+                No {tab} match your filters. Try resetting filters or running a scrape from the Scraping tab.
+              </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="border-b border-emerald-100 text-emerald-700">
-                    <tr>
-                      <th className="py-2 pr-4">Name</th>
-                      <th className="py-2 pr-4">District</th>
-                      <th className="py-2 pr-4">Phone</th>
-                      <th className="py-2">Website</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-emerald-50">
-                    {filteredBusinesses.map((b, idx) => (
-                      <tr key={b.id || idx}>
-                        <td className="py-2 pr-4 font-medium">{b.name}</td>
-                        <td className="py-2 pr-4">{b.district}</td>
-                        <td className="py-2 pr-4">{b.phone || '—'}</td>
-                        <td className="py-2">{b.website || 'No Website'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredList.map((item, idx) => {
+                  const whatTheyDo =
+                    item.category ||
+                    item.college_type ||
+                    item.business_size ||
+                    (tab === 'colleges' ? 'College / Institution' : 'Local Business');
+                  return (
+                    <div
+                      key={item.id || idx}
+                      className="bg-white p-5 rounded-xl border border-emerald-100 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-semibold text-base leading-snug text-[#064E3B]">
+                            {item.name}
+                          </h3>
+                          {item.rating && (
+                            <span className="shrink-0 text-xs font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                              ★ {item.rating}
+                              {item.review_count ? ` (${item.review_count})` : ''}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5">
+                          <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+                            {whatTheyDo}
+                          </span>
+                          {item.district && (
+                            <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                              {item.district}
+                            </span>
+                          )}
+                          {!item.website && (
+                            <span className="text-xs px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-medium">
+                              No Website
+                            </span>
+                          )}
+                        </div>
+
+                        {item.address && (
+                          <p className="text-xs text-slate-600 leading-relaxed">{item.address}</p>
+                        )}
+                      </div>
+
+                      <div className="pt-3 border-t border-emerald-50 space-y-2 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          {item.phone ? (
+                            <div className="flex items-center gap-2">
+                              <a
+                                href={`tel:${item.phone}`}
+                                className="font-medium text-emerald-800 hover:underline"
+                              >
+                                📞 {item.phone}
+                              </a>
+                              <a
+                                href={`https://wa.me/${String(item.phone).replace(/[^0-9]/g, '')}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-2 py-0.5 rounded bg-green-100 hover:bg-green-200 text-green-800 font-medium"
+                              >
+                                WhatsApp
+                              </a>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">No phone</span>
+                          )}
+
+                          {item.website ? (
+                            <a
+                              href={item.website.startsWith('http') ? item.website : `https://${item.website}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-medium"
+                            >
+                              Visit Website →
+                            </a>
+                          ) : (
+                            <span className="text-rose-600 font-medium">Website opportunity</span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <a
+                            href={
+                              item.latitude && item.longitude
+                                ? `https://www.google.com/maps/search/?api=1&query=${item.latitude},${item.longitude}`
+                                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                                    `${item.name || ''} ${item.address || item.district || 'Tamil Nadu'}`
+                                  )}`
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-emerald-700 hover:underline font-medium"
+                          >
+                            📍 Open in Google Maps
+                          </a>
+                          {item.last_seen_at && (
+                            <span>Updated {new Date(item.last_seen_at).toLocaleDateString()}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

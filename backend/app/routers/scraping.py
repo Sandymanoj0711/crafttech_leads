@@ -16,6 +16,33 @@ def list_scrape_runs(admin: User = Depends(require_admin), db: Session = Depends
     return db.query(ScrapeRun).order_by(ScrapeRun.started_at.desc()).limit(100).all()
 
 
+MAJOR_TN_DISTRICTS = [
+    "Chennai",
+    "Coimbatore",
+    "Madurai",
+    "Tiruchirappalli",
+    "Salem",
+    "Tirunelveli",
+    "Erode",
+    "Vellore",
+    "Thanjavur",
+    "Tiruppur",
+]
+
+
+@router.post("/admin/scraping/all/run")
+def admin_run_all_major_districts(
+    background_tasks: BackgroundTasks,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    for d in MAJOR_TN_DISTRICTS:
+        background_tasks.add_task(scrape_district, d)
+    log_activity(db, admin, "refresh", "all_districts", "major_tn", {"by": "admin"}, request)
+    return {"message": f"Started live scrape for {len(MAJOR_TN_DISTRICTS)} major Tamil Nadu districts."}
+
+
 @router.post("/admin/scraping/{district}/run")
 def admin_run_district(
     district: str,
