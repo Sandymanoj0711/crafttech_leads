@@ -32,7 +32,7 @@ export default function AdminOverviewPage() {
     setHasPhoneOnly(false);
   };
 
-  const loadData = async () => {
+  const loadData = async (showFeedback = false) => {
     setLoading(true);
     try {
       const [c, b, s] = await Promise.all([
@@ -40,9 +40,15 @@ export default function AdminOverviewPage() {
         apiFetch<any>('/businesses?page_size=500').catch(() => []),
         apiFetch<any>('/admin/scraping').catch(() => []),
       ]);
-      setColleges(Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : []);
-      setBusinesses(Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : []);
-      setScrapeRuns(Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : []);
+      const cList = Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : [];
+      const bList = Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : [];
+      const sList = Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : [];
+      setColleges(cList);
+      setBusinesses(bList);
+      setScrapeRuns(sList);
+      if (showFeedback) {
+        setStatusMsg(`Refreshed: ${cList.length} colleges, ${bList.length} businesses.`);
+      }
     } finally {
       setLoading(false);
     }
@@ -57,37 +63,42 @@ export default function AdminOverviewPage() {
     loadData();
   }, [router]);
 
-  const handleRunScrape = async () => {
+  const handleRunScrape = async (target: 'all' | 'college' | 'business' = 'all') => {
     setStatusMsg('');
     try {
-      const res = await apiFetch<{ message: string }>(`/admin/scraping/${encodeURIComponent(district)}/run`, {
-        method: 'POST',
-      });
-      setStatusMsg(res.message || `Started live scrape for ${district}`);
+      const res = await apiFetch<{ message: string }>(
+        `/admin/scraping/${encodeURIComponent(district)}/run?target=${target}`,
+        { method: 'POST' }
+      );
+      setStatusMsg(res.message || `Started live ${target} scrape for ${district}`);
       loadData();
     } catch (err: any) {
       setStatusMsg(err.message || 'Failed to queue scrape');
     }
   };
 
-  const handleRunAllDistricts = async () => {
+  const handleRunAllDistricts = async (target: 'all' | 'college' | 'business' = 'all') => {
     setStatusMsg('');
     try {
-      const res = await apiFetch<{ message: string }>('/admin/scraping/all/run', {
+      const res = await apiFetch<{ message: string }>(`/admin/scraping/all/run?target=${target}`, {
         method: 'POST',
       });
-      setStatusMsg(res.message || 'Started live scrape for major Tamil Nadu districts.');
+      setStatusMsg(res.message || `Started live ${target} scrape for major Tamil Nadu districts.`);
       loadData();
     } catch (err: any) {
       setStatusMsg(err.message || 'Failed to start bulk scrape');
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('craftleads_access_token');
-    document.cookie = 'craftleads_token=; path=/; max-age=0';
-    document.cookie = 'craftleads_role=; path=/; max-age=0';
-    router.push('/login');
+  const handleLogout = async () => {
+    try {
+      await apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
+    } finally {
+      localStorage.removeItem('craftleads_access_token');
+      document.cookie = 'craftleads_token=; path=/; max-age=0';
+      document.cookie = 'craftleads_role=; path=/; max-age=0';
+      window.location.href = '/login';
+    }
   };
 
   const activeList = tab === 'colleges' ? colleges : businesses;
@@ -138,14 +149,17 @@ export default function AdminOverviewPage() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={loadData}
-            className="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-xs font-medium"
+            type="button"
+            disabled={loading}
+            onClick={() => loadData(true)}
+            className="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 disabled:opacity-60 text-xs font-medium cursor-pointer"
           >
-            Refresh
+            {loading ? 'Refreshing...' : 'Refresh'}
           </button>
           <button
+            type="button"
             onClick={handleLogout}
-            className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-sm font-medium"
+            className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-sm font-medium cursor-pointer"
           >
             Logout
           </button>
@@ -221,14 +235,26 @@ export default function AdminOverviewPage() {
                 className="px-3 py-2 border border-emerald-200 rounded-lg text-sm w-64"
               />
               <button
-                onClick={handleRunScrape}
+                onClick={() => handleRunScrape('college')}
                 className="px-4 py-2 bg-[#064E3B] text-white rounded-lg text-sm font-medium hover:bg-emerald-800"
               >
-                Run District Scrape
+                Scrape Colleges Only
               </button>
               <button
-                onClick={handleRunAllDistricts}
+                onClick={() => handleRunScrape('business')}
+                className="px-4 py-2 bg-teal-700 text-white rounded-lg text-sm font-medium hover:bg-teal-600"
+              >
+                Scrape Businesses Only
+              </button>
+              <button
+                onClick={() => handleRunScrape('all')}
                 className="px-4 py-2 bg-emerald-700 text-white rounded-lg text-sm font-medium hover:bg-emerald-600"
+              >
+                Scrape Both
+              </button>
+              <button
+                onClick={() => handleRunAllDistricts('all')}
+                className="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-700"
               >
                 Scrape All 10 Major TN Districts
               </button>
@@ -416,21 +442,33 @@ export default function AdminOverviewPage() {
                           )}
                         </div>
 
-                        <div className="flex items-center justify-between text-[11px] text-slate-500">
-                          <a
-                            href={
-                              item.latitude && item.longitude
-                                ? `https://www.google.com/maps/search/?api=1&query=${item.latitude},${item.longitude}`
-                                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                                    `${item.name || ''} ${item.address || item.district || 'Tamil Nadu'}`
-                                  )}`
-                            }
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-emerald-700 hover:underline font-medium"
-                          >
-                            📍 Open in Google Maps
-                          </a>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <div className="flex items-center gap-3">
+                            <a
+                              href={
+                                item.latitude && item.longitude
+                                  ? `https://www.google.com/maps/search/?api=1&query=${item.latitude},${item.longitude}`
+                                  : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                                      `${item.name || ''} ${item.address || item.district || 'Tamil Nadu'}`
+                                    )}`
+                              }
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-emerald-700 hover:underline font-medium"
+                            >
+                              📍 Google Maps
+                            </a>
+                            <a
+                              href={`https://www.google.com/search?q=${encodeURIComponent(
+                                `${item.name || ''} ${item.district || 'Tamil Nadu'} reviews`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-amber-700 hover:underline font-medium"
+                            >
+                              ⭐ View Reviews{item.review_count ? ` (${item.review_count})` : ''}
+                            </a>
+                          </div>
                           {item.last_seen_at && (
                             <span>Updated {new Date(item.last_seen_at).toLocaleDateString()}</span>
                           )}

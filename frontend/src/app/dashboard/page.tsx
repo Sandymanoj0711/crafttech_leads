@@ -25,11 +25,15 @@ export default function DashboardPage() {
     });
   }, [router]);
 
-  const handleLogout = () => {
-    localStorage.removeItem('craftleads_access_token');
-    document.cookie = 'craftleads_token=; path=/; max-age=0';
-    document.cookie = 'craftleads_role=; path=/; max-age=0';
-    router.push('/login');
+  const handleLogout = async () => {
+    try {
+      await apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
+    } finally {
+      localStorage.removeItem('craftleads_access_token');
+      document.cookie = 'craftleads_token=; path=/; max-age=0';
+      document.cookie = 'craftleads_role=; path=/; max-age=0';
+      window.location.href = '/login';
+    }
   };
 
   const filteredBusinesses = noWebsiteOnly

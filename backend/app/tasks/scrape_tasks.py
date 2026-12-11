@@ -35,9 +35,9 @@ def scrape_all_districts():
     max_retries=3,
     default_retry_delay=60,
 )
-def scrape_district(self, district: str):
+def scrape_district(self, district: str, target: str = "all"):
     db = SessionLocal()
-    run = ScrapeRun(district=district, source="google_places", status="running")
+    run = ScrapeRun(district=district, source=f"serper:{target}", status="running")
     db.add(run)
     db.commit()
     db.refresh(run)
@@ -45,9 +45,10 @@ def scrape_district(self, district: str):
     new_count = 0
     updated_count = 0
     now = datetime.now(timezone.utc)
+    kinds = ("college",) if target == "college" else ("business",) if target == "business" else ("business", "college")
 
     try:
-        for kind in ("business", "college"):
+        for kind in kinds:
             places = fetch_places_for_district(district, kind)
             for p in places:
                 source_id = p.get("id")

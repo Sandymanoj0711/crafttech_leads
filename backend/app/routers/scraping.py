@@ -34,13 +34,14 @@ MAJOR_TN_DISTRICTS = [
 def admin_run_all_major_districts(
     background_tasks: BackgroundTasks,
     request: Request,
+    target: str = "all",
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     for d in MAJOR_TN_DISTRICTS:
-        background_tasks.add_task(scrape_district, d)
-    log_activity(db, admin, "refresh", "all_districts", "major_tn", {"by": "admin"}, request)
-    return {"message": f"Started live scrape for {len(MAJOR_TN_DISTRICTS)} major Tamil Nadu districts."}
+        background_tasks.add_task(scrape_district, d, target)
+    log_activity(db, admin, "refresh", "all_districts", f"major_tn:{target}", {"by": "admin"}, request)
+    return {"message": f"Started live {target} scrape for {len(MAJOR_TN_DISTRICTS)} major Tamil Nadu districts."}
 
 
 @router.post("/admin/scraping/{district}/run")
@@ -48,12 +49,13 @@ def admin_run_district(
     district: str,
     background_tasks: BackgroundTasks,
     request: Request,
+    target: str = "all",
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    background_tasks.add_task(scrape_district, district)
-    log_activity(db, admin, "refresh", "district", district, {"by": "admin"}, request)
-    return {"message": f"Started live scrape for {district}. Refresh in a few seconds."}
+    background_tasks.add_task(scrape_district, district, target)
+    log_activity(db, admin, "refresh", "district", f"{district}:{target}", {"by": "admin"}, request)
+    return {"message": f"Started live {target} scrape for {district}. Refresh in a few seconds."}
 
 
 @router.post("/admin/scraping/pause")
