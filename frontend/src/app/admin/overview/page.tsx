@@ -148,7 +148,10 @@ export default function AdminOverviewPage() {
                   {scrapeRuns.slice(0, 15).map((run, idx) => (
                     <li key={run.id || idx} className="py-2 flex justify-between">
                       <span>{run.district}</span>
-                      <span className="font-medium">{run.status}</span>
+                      <span className="font-medium">
+                        {run.status}
+                        {typeof run.new_count === 'number' && ` (+${run.new_count} new, ${run.updated_count || 0} updated)`}
+                      </span>
                     </li>
                   ))}
                 </ul>

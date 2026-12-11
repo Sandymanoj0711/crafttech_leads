@@ -1,8 +1,12 @@
 import json
+import logging
+import time
 import httpx
 import redis
 
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 PLACES_SEARCH_URL = "https://places.googleapis.com/v1/places:searchText"
 SERPER_PLACES_URL = "https://google.serper.dev/places"
@@ -127,10 +131,20 @@ def fetch_places_for_district(district: str, query_type: str = "business") -> li
 
     places: list[dict] = []
     if settings.SERPER_API_KEY:
-        try:
-            places = _fetch_from_serper(district, query_type)
-        except Exception:
-            places = []
+        for attempt in range(1, 3):
+            try:
+                logger.info("Serper scrape attempt %d for %s (%s)", attempt, district, query_type)
+                places = _fetch_from_serper(district, query_type)
+                logger.info("Serper returned %d results for %s (%s)", len(places), district, query_type)
+                if places:
+                    break
+            except httpx.HTTPStatusError as exc:
+                logger.error("Serper HTTP %s for %s (%s): %s", exc.response.status_code, district, query_type, exc)
+                if exc.response.status_code in (401, 403):
+                    break
+            except Exception as exc:
+                logger.warning("Serper attempt %d failed for %s (%s): %s", attempt, district, query_type, exc)
+            time.sleep(1)
 
     if not places and settings.GOOGLE_PLACES_API_KEY:
         text_query = (
@@ -148,14 +162,22 @@ def fetch_places_for_district(district: str, query_type: str = "business") -> li
                 resp = client.post(PLACES_SEARCH_URL, headers=headers, json={"textQuery": text_query})
                 resp.raise_for_status()
                 places = resp.json().get("places", [])
-        except Exception:
+                logger.info("Google Places returned %d results for %s (%s)", len(places), district, query_type)
+        except Exception as exc:
+            logger.warning("Google Places failed for %s (%s): %s", district, query_type, exc)
             places = []
 
     if not places:
-        try:
-            places = _fetch_from_overpass(district, query_type)
-        except Exception:
-            places = []
+        for attempt in range(1, 3):
+            try:
+                logger.info("Overpass fallback attempt %d for %s (%s)", attempt, district, query_type)
+                places = _fetch_from_overpass(district, query_type)
+                logger.info("Overpass returned %d results for %s (%s)", len(places), district, query_type)
+                if places:
+                    break
+            except Exception as exc:
+                logger.warning("Overpass attempt %d failed for %s (%s): %s", attempt, district, query_type, exc)
+            time.sleep(2)
 
     if r and places:
         try:
