@@ -24,7 +24,7 @@ class TokenResponse(BaseModel):
 
 class UserCreate(BaseModel):
     name: str
-    email: EmailStr
+    email: str
     phone: Optional[str] = None
     role: Literal["user", "admin"] = "user"
     temporary_password: str

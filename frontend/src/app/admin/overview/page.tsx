@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 
-type Tab = 'overview' | 'colleges' | 'businesses' | 'scraping';
+type Tab = 'overview' | 'colleges' | 'businesses' | 'scraping' | 'users';
 type WebsiteFilter = 'all' | 'no_website' | 'has_website';
 
 export default function AdminOverviewPage() {
@@ -13,6 +13,13 @@ export default function AdminOverviewPage() {
   const [colleges, setColleges] = useState<any[]>([]);
   const [businesses, setBusinesses] = useState<any[]>([]);
   const [scrapeRuns, setScrapeRuns] = useState<any[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
+  const [newUserName, setNewUserName] = useState('');
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserPhone, setNewUserPhone] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [newUserRole, setNewUserRole] = useState<'user' | 'admin'>('user');
+  const [creatingUser, setCreatingUser] = useState(false);
   const [district, setDistrict] = useState('Chennai');
   const [statusMsg, setStatusMsg] = useState('');
   const [loading, setLoading] = useState(true);
@@ -35,17 +42,20 @@ export default function AdminOverviewPage() {
   const loadData = async (showFeedback = false) => {
     setLoading(true);
     try {
-      const [c, b, s] = await Promise.all([
+      const [c, b, s, u] = await Promise.all([
         apiFetch<any>('/colleges?page_size=500').catch(() => []),
         apiFetch<any>('/businesses?page_size=500').catch(() => []),
         apiFetch<any>('/admin/scraping').catch(() => []),
+        apiFetch<any>('/admin/users').catch(() => []),
       ]);
       const cList = Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : [];
       const bList = Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : [];
       const sList = Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : [];
+      const uList = Array.isArray(u) ? u : Array.isArray(u?.items) ? u.items : [];
       setColleges(cList);
       setBusinesses(bList);
       setScrapeRuns(sList);
+      setUsers(uList);
       if (showFeedback) {
         setStatusMsg(`Refreshed: ${cList.length} colleges, ${bList.length} businesses.`);
       }
@@ -87,6 +97,35 @@ export default function AdminOverviewPage() {
       loadData();
     } catch (err: any) {
       setStatusMsg(err.message || 'Failed to start bulk scrape');
+    }
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusMsg('');
+    setCreatingUser(true);
+    try {
+      await apiFetch('/admin/users', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: newUserName.trim(),
+          email: newUserEmail.trim(),
+          phone: newUserPhone.trim() || null,
+          role: newUserRole,
+          temporary_password: newUserPassword,
+        }),
+      });
+      setStatusMsg(`User "${newUserName}" (${newUserEmail}) created successfully.`);
+      setNewUserName('');
+      setNewUserEmail('');
+      setNewUserPhone('');
+      setNewUserPassword('');
+      setNewUserRole('user');
+      loadData();
+    } catch (err: any) {
+      setStatusMsg(err.message || 'Failed to create user');
+    } finally {
+      setCreatingUser(false);
     }
   };
 
@@ -167,7 +206,7 @@ export default function AdminOverviewPage() {
       </header>
 
       <nav className="bg-white border-b border-emerald-100 px-6 py-2 flex flex-wrap gap-2">
-        {(['overview', 'colleges', 'businesses', 'scraping'] as Tab[]).map((t) => (
+        {(['overview', 'colleges', 'businesses', 'scraping', 'users'] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => {
@@ -181,6 +220,7 @@ export default function AdminOverviewPage() {
             {t}
             {t === 'colleges' && ` (${colleges.length})`}
             {t === 'businesses' && ` (${businesses.length})`}
+            {t === 'users' && ` (${users.length})`}
           </button>
         ))}
       </nav>
@@ -276,6 +316,108 @@ export default function AdminOverviewPage() {
                     </li>
                   ))}
                 </ul>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === 'users' && (
+          <div className="space-y-6">
+            <form
+              onSubmit={handleCreateUser}
+              className="bg-white p-6 rounded-xl border border-emerald-100 shadow-sm space-y-4"
+            >
+              <h2 className="text-lg font-semibold">Create User Login Credentials</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={newUserName}
+                  onChange={(e) => setNewUserName(e.target.value)}
+                  placeholder="Full Name"
+                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm"
+                />
+                <input
+                  type="text"
+                  required
+                  value={newUserEmail}
+                  onChange={(e) => setNewUserEmail(e.target.value)}
+                  placeholder="Email or Username"
+                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm"
+                />
+                <input
+                  type="text"
+                  value={newUserPhone}
+                  onChange={(e) => setNewUserPhone(e.target.value)}
+                  placeholder="Phone (optional)"
+                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm"
+                />
+                <input
+                  type="password"
+                  required
+                  value={newUserPassword}
+                  onChange={(e) => setNewUserPassword(e.target.value)}
+                  placeholder="Temporary Password"
+                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm"
+                />
+                <select
+                  aria-label="User role"
+                  value={newUserRole}
+                  onChange={(e) => setNewUserRole(e.target.value as 'user' | 'admin')}
+                  className="px-3 py-2 border border-emerald-200 rounded-lg text-sm bg-white"
+                >
+                  <option value="user">User</option>
+                  <option value="admin">Admin</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={creatingUser}
+                  className="px-4 py-2 bg-[#064E3B] text-white rounded-lg text-sm font-medium hover:bg-emerald-800 disabled:opacity-60"
+                >
+                  {creatingUser ? 'Creating...' : 'Create User'}
+                </button>
+              </div>
+            </form>
+
+            <div className="bg-white p-6 rounded-xl border border-emerald-100 shadow-sm">
+              <h2 className="text-lg font-semibold mb-4">All Users ({users.length})</h2>
+              {users.length === 0 ? (
+                <p className="text-sm text-emerald-700">No users found.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="border-b border-emerald-100 text-emerald-700">
+                      <tr>
+                        <th className="py-2 pr-4">Name</th>
+                        <th className="py-2 pr-4">Email / Username</th>
+                        <th className="py-2 pr-4">Phone</th>
+                        <th className="py-2 pr-4">Role</th>
+                        <th className="py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-emerald-50">
+                      {users.map((u, idx) => (
+                        <tr key={u.id || idx}>
+                          <td className="py-2 pr-4 font-medium">{u.name}</td>
+                          <td className="py-2 pr-4">{u.email}</td>
+                          <td className="py-2 pr-4">{u.phone || '—'}</td>
+                          <td className="py-2 pr-4 capitalize">{u.role}</td>
+                          <td className="py-2">
+                            <span
+                              className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                                u.is_active
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-rose-100 text-rose-700'
+                              }`}
+                            >
+                              {u.is_active ? 'Active' : 'Inactive'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           </div>
