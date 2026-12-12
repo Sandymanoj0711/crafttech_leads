@@ -18,6 +18,46 @@ FIELD_MASK = (
 )
 
 
+def _fetch_from_google_places(district: str, query_type: str) -> list[dict]:
+    """Fetch colleges or local businesses from official Google Places API (New)."""
+    queries = (
+        [
+            f"arts and science colleges in {district}, Tamil Nadu",
+            f"government arts and science colleges in {district}, Tamil Nadu",
+            f"women colleges in {district}, Tamil Nadu",
+            f"engineering colleges in {district}, Tamil Nadu",
+            f"medical dental nursing pharmacy colleges in {district}, Tamil Nadu",
+            f"polytechnic law education agriculture colleges in {district}, Tamil Nadu",
+            f"management business school research institutes in {district}, Tamil Nadu",
+        ]
+        if query_type == "college"
+        else [
+            f"IT software digital marketing companies in {district}, Tamil Nadu",
+            f"manufacturing automobile textile companies in {district}, Tamil Nadu",
+            f"hospitals clinics pharmacies in {district}, Tamil Nadu",
+            f"hotels restaurants real estate construction in {district}, Tamil Nadu",
+            f"retail shops training centres financial services in {district}, Tamil Nadu",
+        ]
+    )
+    headers = {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": settings.GOOGLE_PLACES_API_KEY,
+        "X-Goog-FieldMask": FIELD_MASK,
+    }
+    seen_ids: set[str] = set()
+    places: list[dict] = []
+    with httpx.Client(timeout=15.0) as client:
+        for text_query in queries:
+            resp = client.post(PLACES_SEARCH_URL, headers=headers, json={"textQuery": text_query})
+            resp.raise_for_status()
+            for p in resp.json().get("places", []):
+                pid = p.get("id")
+                if pid and pid not in seen_ids:
+                    seen_ids.add(pid)
+                    places.append(p)
+    return places
+
+
 def _fetch_from_serper(district: str, query_type: str) -> list[dict]:
     """Fetch colleges or local businesses from Serper.dev Places API across all streams/categories."""
     queries = (
@@ -157,10 +197,19 @@ def fetch_places_for_district(district: str, query_type: str = "business") -> li
         r = None
 
     places: list[dict] = []
-    if settings.SERPER_API_KEY:
+    if settings.GOOGLE_PLACES_API_KEY:
+        try:
+            logger.info("Google Places primary scrape for %s (%s)", district, query_type)
+            places = _fetch_from_google_places(district, query_type)
+            logger.info("Google Places returned %d results for %s (%s)", len(places), district, query_type)
+        except Exception as exc:
+            logger.warning("Google Places failed for %s (%s): %s", district, query_type, exc)
+            places = []
+
+    if not places and settings.SERPER_API_KEY:
         for attempt in range(1, 3):
             try:
-                logger.info("Serper scrape attempt %d for %s (%s)", attempt, district, query_type)
+                logger.info("Serper fallback attempt %d for %s (%s)", attempt, district, query_type)
                 places = _fetch_from_serper(district, query_type)
                 logger.info("Serper returned %d results for %s (%s)", len(places), district, query_type)
                 if places:
@@ -172,27 +221,6 @@ def fetch_places_for_district(district: str, query_type: str = "business") -> li
             except Exception as exc:
                 logger.warning("Serper attempt %d failed for %s (%s): %s", attempt, district, query_type, exc)
             time.sleep(1)
-
-    if not places and settings.GOOGLE_PLACES_API_KEY:
-        text_query = (
-            f"colleges in {district}, Tamil Nadu"
-            if query_type == "college"
-            else f"local businesses in {district}, Tamil Nadu"
-        )
-        headers = {
-            "Content-Type": "application/json",
-            "X-Goog-Api-Key": settings.GOOGLE_PLACES_API_KEY,
-            "X-Goog-FieldMask": FIELD_MASK,
-        }
-        try:
-            with httpx.Client(timeout=15.0) as client:
-                resp = client.post(PLACES_SEARCH_URL, headers=headers, json={"textQuery": text_query})
-                resp.raise_for_status()
-                places = resp.json().get("places", [])
-                logger.info("Google Places returned %d results for %s (%s)", len(places), district, query_type)
-        except Exception as exc:
-            logger.warning("Google Places failed for %s (%s): %s", district, query_type, exc)
-            places = []
 
     if not places:
         for attempt in range(1, 3):
