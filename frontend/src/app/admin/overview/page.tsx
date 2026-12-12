@@ -70,7 +70,21 @@ export default function AdminOverviewPage() {
   const [websiteFilter, setWebsiteFilter] = useState<WebsiteFilter>('all');
   const [hasPhoneOnly, setHasPhoneOnly] = useState(false);
   const [onlyNew, setOnlyNew] = useState(false);
+  const [onlyNoted, setOnlyNoted] = useState(false);
+  const [crmStatusFilter, setCrmStatusFilter] = useState('all');
+  const [leadMeta, setLeadMeta] = useState<Record<string, { status?: string; note?: string }>>({});
   const [visibleCount, setVisibleCount] = useState(24);
+
+  const getLeadKey = (item: any, kind: 'college' | 'business') =>
+    `${kind}:${item.id || item.source_id || item.name}`;
+
+  const updateLeadMeta = (key: string, patch: { status?: string; note?: string }) => {
+    setLeadMeta((prev) => {
+      const next = { ...prev, [key]: { ...(prev[key] || {}), ...patch } };
+      try { localStorage.setItem('craftleads_lead_meta', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
 
   const isRecentLead = (item: any) => {
     if (item.is_new) return true;
@@ -85,6 +99,8 @@ export default function AdminOverviewPage() {
     setWebsiteFilter('all');
     setHasPhoneOnly(false);
     setOnlyNew(false);
+    setOnlyNoted(false);
+    setCrmStatusFilter('all');
     setVisibleCount(24);
   };
 
@@ -167,8 +183,10 @@ export default function AdminOverviewPage() {
       if (cachedC || cachedB) setLoading(false);
       const sc = localStorage.getItem('craftleads_saved_colleges');
       const sb = localStorage.getItem('craftleads_saved_businesses');
+      const lm = localStorage.getItem('craftleads_lead_meta');
       if (sc) setSavedColleges(JSON.parse(sc));
       if (sb) setSavedBusinesses(JSON.parse(sb));
+      if (lm) setLeadMeta(JSON.parse(lm));
     } catch {}
     loadData();
   }, [router]);
@@ -478,26 +496,33 @@ export default function AdminOverviewPage() {
     const hasWeb = base.length - noWeb;
     const hasPhone = base.filter((i) => !!i.phone).length;
     const newCount = base.filter((i) => isRecentLead(i)).length;
-    return { all: base.length, noWeb, hasWeb, hasPhone, newCount };
-  }, [districtScopedList, categoryFilter]);
+    const kind = tab === 'colleges' ? 'college' : 'business';
+    const notedCount = base.filter((i) => !!(leadMeta[getLeadKey(i, kind)]?.note || '').trim()).length;
+    return { all: base.length, noWeb, hasWeb, hasPhone, newCount, notedCount };
+  }, [districtScopedList, categoryFilter, tab, leadMeta]);
 
   const filteredList = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const kind = tab === 'colleges' ? 'college' : 'business';
     return activeList.filter((item) => {
       const cat = item.category || item.college_type || item.business_size || '';
+      const meta = leadMeta[getLeadKey(item, kind)] || {};
+      const statusVal = meta.status || 'Not Contacted';
       if (districtFilter !== 'all' && item.district !== districtFilter) return false;
       if (categoryFilter !== 'all' && cat !== categoryFilter) return false;
       if (websiteFilter === 'no_website' && item.website) return false;
       if (websiteFilter === 'has_website' && !item.website) return false;
       if (hasPhoneOnly && !item.phone) return false;
       if (onlyNew && !isRecentLead(item)) return false;
+      if (onlyNoted && !(meta.note || '').trim()) return false;
+      if (crmStatusFilter !== 'all' && statusVal !== crmStatusFilter) return false;
       if (q) {
-        const hay = `${item.name || ''} ${cat} ${item.address || ''} ${item.district || ''} ${item.phone || ''}`.toLowerCase();
+        const hay = `${item.name || ''} ${cat} ${item.address || ''} ${item.district || ''} ${item.phone || ''} ${meta.note || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [activeList, search, districtFilter, categoryFilter, websiteFilter, hasPhoneOnly, onlyNew]);
+  }, [activeList, search, districtFilter, categoryFilter, websiteFilter, hasPhoneOnly, onlyNew, onlyNoted, crmStatusFilter, leadMeta, tab]);
 
   const latestScrapeRuns = useMemo(
     () => Array.from(new Map(scrapeRuns.map((run) => [run.district, run])).values()).slice(0, 15),
@@ -1464,6 +1489,34 @@ export default function AdminOverviewPage() {
                       />
                       New Only (24h) ({websiteCounts.newCount})
                     </label>
+                    <label className="flex items-center gap-2 cursor-pointer text-amber-800 font-medium">
+                      <input
+                        type="checkbox"
+                        checked={onlyNoted}
+                        onChange={(e) => {
+                          setOnlyNoted(e.target.checked);
+                          setVisibleCount(24);
+                        }}
+                        className="rounded border-amber-400"
+                      />
+                      Noted Only ({websiteCounts.notedCount})
+                    </label>
+                    <select
+                      aria-label="Filter by contact status"
+                      value={crmStatusFilter}
+                      onChange={(e) => {
+                        setCrmStatusFilter(e.target.value);
+                        setVisibleCount(24);
+                      }}
+                      className="px-2.5 py-1 border border-slate-200 rounded-lg text-xs bg-white"
+                    >
+                      <option value="all">All Contact Status</option>
+                      <option value="Not Contacted">Not Contacted</option>
+                      <option value="Contacted">Contacted</option>
+                      <option value="Follow-up Tomorrow">Follow-up Tomorrow</option>
+                      <option value="Interested">Interested</option>
+                      <option value="Closed">Closed</option>
+                    </select>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-slate-600">
@@ -1655,6 +1708,35 @@ export default function AdminOverviewPage() {
                                   : 'Save'}
                               </button>
                             </div>
+
+                            {/* Contact Status & Custom Notes */}
+                            {(() => {
+                              const leadKey = getLeadKey(item, tab === 'colleges' ? 'college' : 'business');
+                              const meta = leadMeta[leadKey] || {};
+                              return (
+                                <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                                  <select
+                                    aria-label="Contact status"
+                                    value={meta.status || 'Not Contacted'}
+                                    onChange={(e) => updateLeadMeta(leadKey, { status: e.target.value })}
+                                    className="w-full px-2 py-1 text-xs rounded-lg border border-slate-200 bg-slate-50 font-medium text-slate-700"
+                                  >
+                                    <option value="Not Contacted">Not Contacted</option>
+                                    <option value="Contacted">Contacted</option>
+                                    <option value="Follow-up Tomorrow">Follow-up Tomorrow</option>
+                                    <option value="Interested">Interested</option>
+                                    <option value="Closed">Closed</option>
+                                  </select>
+                                  <input
+                                    type="text"
+                                    value={meta.note || ''}
+                                    onChange={(e) => updateLeadMeta(leadKey, { note: e.target.value })}
+                                    placeholder="Add custom note (e.g. call principal tomorrow)..."
+                                    className="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-[#064E3B]"
+                                  />
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
                       );
