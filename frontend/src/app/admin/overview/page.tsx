@@ -882,7 +882,13 @@ export default function AdminOverviewPage() {
                   item.first_seen_at && new Date(item.first_seen_at).toDateString() === todayStr;
                 const newCollegesToday = colleges.filter(isToday).length;
                 const newBusinessesToday = businesses.filter(isToday).length;
-                const totalNewToday = newCollegesToday + newBusinessesToday;
+                const runsNewToday = scrapeRuns
+                  .filter((r) => r.started_at && new Date(r.started_at).toDateString() === todayStr)
+                  .reduce((sum, r) => sum + (Number(r.new_count) || 0), 0);
+                const totalNewToday =
+                  newCollegesToday + newBusinessesToday > 0
+                    ? newCollegesToday + newBusinessesToday
+                    : runsNewToday;
 
                 // Group colleges & businesses by date (YYYY-MM-DD) for daily history
                 const dailyMap = new Map<string, { colleges: number; businesses: number }>();
@@ -969,56 +975,82 @@ export default function AdminOverviewPage() {
                   </div>
                 );
               })()}
-              {/* Circular Progress & Live Timer */}
-              {(tnProgress?.status === 'running' || tnProgress?.status === 'completed') && (
+              {/* Circular Progress & Live Timer (for both single-district and 38-district scrapes) */}
+              {(tnProgress?.status === 'running' ||
+                tnProgress?.status === 'completed' ||
+                scrapeRuns.some((r) => r.status === 'running') ||
+                scrapingBusy) && (
                 <div className="p-5 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex flex-col sm:flex-row items-center gap-6">
                   {(() => {
+                    const activeSingleRun = scrapeRuns.find((r) => r.status === 'running');
+                    const isFullTN = tnProgress?.status === 'running';
+                    const isSingleRunning = !isFullTN && (!!activeSingleRun || scrapingBusy);
                     const done = tnProgress?.districts_done || 0;
                     const total = tnProgress?.districts_total || 38;
-                    const pct = tnProgress?.status === 'completed' ? 100 : Math.min(99, Math.round((done / total) * 100));
+                    const pct = isSingleRunning
+                      ? Math.min(95, Math.max(10, scrapeElapsed * 3))
+                      : tnProgress?.status === 'completed'
+                      ? 100
+                      : Math.min(99, Math.round((done / total) * 100));
                     const radius = 52;
                     const circ = 2 * Math.PI * radius;
                     const offset = circ - (pct / 100) * circ;
                     return (
-                      <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
-                        <svg className="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
-                          <circle cx="60" cy="60" r={radius} stroke="#E2E8F0" strokeWidth="10" fill="none" />
-                          <circle
-                            cx="60"
-                            cy="60"
-                            r={radius}
-                            stroke="#064E3B"
-                            strokeWidth="10"
-                            fill="none"
-                            strokeDasharray={circ}
-                            strokeDashoffset={offset}
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                          <span className="text-xl font-bold text-[#064E3B]">{pct}%</span>
-                          <span className="text-[10px] font-mono text-slate-600">{formatHMS(scrapeElapsed)}</span>
+                      <>
+                        <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
+                          <svg className="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
+                            <circle cx="60" cy="60" r={radius} stroke="#E2E8F0" strokeWidth="10" fill="none" />
+                            <circle
+                              cx="60"
+                              cy="60"
+                              r={radius}
+                              stroke="#064E3B"
+                              strokeWidth="10"
+                              fill="none"
+                              strokeDasharray={circ}
+                              strokeDashoffset={offset}
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                            <span className="text-xl font-bold text-[#064E3B]">
+                              {isSingleRunning ? 'LIVE' : `${pct}%`}
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-600">{formatHMS(scrapeElapsed)}</span>
+                          </div>
                         </div>
-                      </div>
+                        <div className="space-y-1.5 text-sm flex-1">
+                          <div className="font-semibold text-slate-900">
+                            {isSingleRunning
+                              ? `Scraping ${activeSingleRun?.district || district} in progress...`
+                              : tnProgress?.phase || 'Scraping in progress'}
+                          </div>
+                          <div className="text-xs text-slate-600">
+                            {isSingleRunning ? (
+                              <>
+                                District: <strong>{activeSingleRun?.district || district}</strong> · Saving live leads to Supabase
+                              </>
+                            ) : (
+                              <>
+                                District: <strong>{tnProgress?.current_district || '—'}</strong> ({done}/{total}) ·{' '}
+                                Collected: <strong>{tnProgress?.records_collected || 0}</strong> ·{' '}
+                                Speed: <strong>{tnProgress?.speed_rpm || 0} rec/min</strong>
+                              </>
+                            )}
+                          </div>
+                          <div className="text-xs font-mono text-slate-500">
+                            {isSingleRunning
+                              ? `Elapsed: ${formatHMS(scrapeElapsed)} · Auto-refreshing every 10s`
+                              : tnProgress?.status === 'completed'
+                              ? 'Completed!'
+                              : tnProgress?.eta_seconds
+                              ? `Estimated remaining: ${formatHMS(tnProgress.eta_seconds)}`
+                              : 'Estimating workload...'}
+                          </div>
+                        </div>
+                      </>
                     );
                   })()}
-                  <div className="space-y-1.5 text-sm flex-1">
-                    <div className="font-semibold text-slate-900">
-                      {tnProgress?.phase || 'Scraping in progress'}
-                    </div>
-                    <div className="text-xs text-slate-600">
-                      District: <strong>{tnProgress?.current_district || '—'}</strong> ({tnProgress?.districts_done || 0}/{tnProgress?.districts_total || 38}) ·{' '}
-                      Collected: <strong>{tnProgress?.records_collected || 0}</strong> ·{' '}
-                      Speed: <strong>{tnProgress?.speed_rpm || 0} rec/min</strong>
-                    </div>
-                    <div className="text-xs font-mono text-slate-500">
-                      {tnProgress?.status === 'completed'
-                        ? 'Completed!'
-                        : tnProgress?.eta_seconds
-                        ? `Estimated remaining: ${formatHMS(tnProgress.eta_seconds)}`
-                        : 'Estimating workload...'}
-                    </div>
-                  </div>
                 </div>
               )}
 

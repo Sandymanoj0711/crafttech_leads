@@ -104,9 +104,15 @@ def list_colleges(
                 "website": c.website,
                 "lat": c.lat,
                 "lng": c.lng,
-                "is_new": c.first_seen_at.replace(tzinfo=timezone.utc) >= cutoff
-                if c.first_seen_at.tzinfo is None
-                else c.first_seen_at >= cutoff,
+                "first_seen_at": c.first_seen_at,
+                "last_seen_at": c.last_seen_at,
+                "is_new": (
+                    (c.first_seen_at.replace(tzinfo=timezone.utc) >= cutoff)
+                    if c.first_seen_at.tzinfo is None
+                    else (c.first_seen_at >= cutoff)
+                )
+                if c.first_seen_at
+                else False,
             }
             for c in items
         ],
