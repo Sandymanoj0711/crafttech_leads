@@ -874,6 +874,101 @@ export default function AdminOverviewPage() {
                   </span>
                 )}
               </div>
+
+              {/* Today's New Leads Summary Cards */}
+              {(() => {
+                const todayStr = new Date().toDateString();
+                const isToday = (item: any) =>
+                  item.first_seen_at && new Date(item.first_seen_at).toDateString() === todayStr;
+                const newCollegesToday = colleges.filter(isToday).length;
+                const newBusinessesToday = businesses.filter(isToday).length;
+                const totalNewToday = newCollegesToday + newBusinessesToday;
+
+                // Group colleges & businesses by date (YYYY-MM-DD) for daily history
+                const dailyMap = new Map<string, { colleges: number; businesses: number }>();
+                colleges.forEach((c) => {
+                  if (!c.first_seen_at) return;
+                  const k = new Date(c.first_seen_at).toISOString().slice(0, 10);
+                  const cur = dailyMap.get(k) || { colleges: 0, businesses: 0 };
+                  cur.colleges += 1;
+                  dailyMap.set(k, cur);
+                });
+                businesses.forEach((b) => {
+                  if (!b.first_seen_at) return;
+                  const k = new Date(b.first_seen_at).toISOString().slice(0, 10);
+                  const cur = dailyMap.get(k) || { colleges: 0, businesses: 0 };
+                  cur.businesses += 1;
+                  dailyMap.set(k, cur);
+                });
+                const dailyRows = Array.from(dailyMap.entries())
+                  .sort((a, b) => b[0].localeCompare(a[0]))
+                  .slice(0, 14);
+
+                return (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200">
+                        <div className="text-xs text-slate-500">New Colleges Added Today</div>
+                        <div className="text-2xl font-bold text-[#064E3B] mt-1">+{newCollegesToday}</div>
+                      </div>
+                      <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200">
+                        <div className="text-xs text-slate-500">New Businesses Added Today</div>
+                        <div className="text-2xl font-bold text-teal-700 mt-1">+{newBusinessesToday}</div>
+                      </div>
+                      <div className="p-4 rounded-xl bg-[#ECFDF5] border border-emerald-200">
+                        <div className="text-xs text-emerald-800 font-medium">Total New Leads Added Today</div>
+                        <div className="text-2xl font-bold text-[#064E3B] mt-1">+{totalNewToday}</div>
+                      </div>
+                    </div>
+
+                    {dailyRows.length > 0 && (
+                      <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2">
+                        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                          Daily New Leads History (Date-by-Date)
+                        </h3>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-xs text-left">
+                            <thead className="border-b border-slate-200 text-slate-500">
+                              <tr>
+                                <th className="py-1.5 pr-4">Date</th>
+                                <th className="py-1.5 pr-4">New Colleges</th>
+                                <th className="py-1.5 pr-4">New Businesses</th>
+                                <th className="py-1.5 pr-4">Total Added</th>
+                                <th className="py-1.5">Trend</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-mono">
+                              {dailyRows.map(([dateKey, counts], i) => {
+                                const total = counts.colleges + counts.businesses;
+                                const prev = dailyRows[i + 1];
+                                const prevTotal = prev ? prev[1].colleges + prev[1].businesses : null;
+                                const diff = prevTotal !== null ? total - prevTotal : null;
+                                return (
+                                  <tr key={dateKey}>
+                                    <td className="py-2 pr-4 font-sans font-medium text-slate-800">{dateKey}</td>
+                                    <td className="py-2 pr-4 text-[#064E3B]">+{counts.colleges}</td>
+                                    <td className="py-2 pr-4 text-teal-700">+{counts.businesses}</td>
+                                    <td className="py-2 pr-4 font-bold text-slate-900">+{total}</td>
+                                    <td className="py-2">
+                                      {diff === null ? (
+                                        <span className="text-slate-400">—</span>
+                                      ) : diff >= 0 ? (
+                                        <span className="text-emerald-700 font-semibold">↑ +{diff}</span>
+                                      ) : (
+                                        <span className="text-red-600 font-semibold">↓ {diff}</span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
               {/* Circular Progress & Live Timer */}
               {(tnProgress?.status === 'running' || tnProgress?.status === 'completed') && (
                 <div className="p-5 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex flex-col sm:flex-row items-center gap-6">
