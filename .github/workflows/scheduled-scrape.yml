@@ -1,0 +1,33 @@
+name: Scheduled Tamil Nadu Scrape (12 AM, 1 PM, 7 PM IST)
+
+on:
+  schedule:
+    # 12:00 AM IST = 18:30 UTC
+    - cron: '30 18 * * *'
+    # 1:00 PM IST = 07:30 UTC
+    - cron: '30 7 * * *'
+    # 7:00 PM IST = 13:30 UTC
+    - cron: '30 13 * * *'
+  workflow_dispatch:
+
+jobs:
+  trigger-scrape:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake API and trigger 38-district TN scrape
+        env:
+          API_URL: https://craftleads-api.onrender.com
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          set -e
+          # Wake up Render free tier
+          curl -fsS --retry 5 --retry-delay 10 "$API_URL/health" > /dev/null
+          # Login as admin
+          TOKEN=$(curl -fsS -X POST "$API_URL/auth/login" \
+            -H "Content-Type: application/json" \
+            -d "{\"email\":\"${ADMIN_EMAIL:-admin@crafttech.in}\",\"password\":\"${ADMIN_PASSWORD:-ChangeMe123!}\",\"login_type\":\"admin\"}" \
+            | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+          # Trigger full 38-district scrape
+          curl -fsS -X POST "$API_URL/admin/scraping/all-tn/run?target=all" \
+            -H "Authorization: Bearer $TOKEN"
