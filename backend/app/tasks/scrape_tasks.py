@@ -336,7 +336,7 @@ def scrape_district(self, district: str, target: str = "all"):
                     phone = phone[:50]
                 address = normalize_address(p.get("formattedAddress"))
                 if address:
-                    address = address[:500]
+                    address = address[:250]
                 website = p.get("websiteUri")
                 if website:
                     website = str(website)[:250]
