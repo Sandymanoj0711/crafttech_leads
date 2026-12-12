@@ -8,6 +8,7 @@ export function middleware(request: NextRequest) {
 
   const isPublic =
     pathname === '/login' ||
+    pathname === '/manifest.json' ||
     pathname.startsWith('/_next') ||
     /\.(?:jpg|jpeg|png|gif|svg|ico|webp)$/i.test(pathname);
   if (isPublic) {

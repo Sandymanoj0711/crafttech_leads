@@ -84,20 +84,24 @@ export default function AdminOverviewPage() {
       const pColleges = apiFetch<any>('/colleges?page_size=500')
         .then((c) => {
           const list = Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : [];
-          setColleges(list);
-          try { sessionStorage.setItem('craftleads_colleges', JSON.stringify(list)); } catch {}
+          if (list.length > 0) {
+            setColleges(list);
+            try { localStorage.setItem('craftleads_cache_colleges', JSON.stringify(list)); } catch {}
+          }
           return list;
         })
-        .catch(() => []);
+        .catch(() => colleges);
 
       const pBusinesses = apiFetch<any>('/businesses?page_size=500')
         .then((b) => {
           const list = Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : [];
-          setBusinesses(list);
-          try { sessionStorage.setItem('craftleads_businesses', JSON.stringify(list)); } catch {}
+          if (list.length > 0) {
+            setBusinesses(list);
+            try { localStorage.setItem('craftleads_cache_businesses', JSON.stringify(list)); } catch {}
+          }
           return list;
         })
-        .catch(() => []);
+        .catch(() => businesses);
 
       const pScraping = apiFetch<any>('/admin/scraping')
         .then((s) => {
@@ -146,8 +150,8 @@ export default function AdminOverviewPage() {
       return;
     }
     try {
-      const cachedC = sessionStorage.getItem('craftleads_colleges');
-      const cachedB = sessionStorage.getItem('craftleads_businesses');
+      const cachedC = localStorage.getItem('craftleads_cache_colleges');
+      const cachedB = localStorage.getItem('craftleads_cache_businesses');
       if (cachedC) setColleges(JSON.parse(cachedC));
       if (cachedB) setBusinesses(JSON.parse(cachedB));
       if (cachedC || cachedB) setLoading(false);

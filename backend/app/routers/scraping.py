@@ -58,7 +58,18 @@ def get_scrape_progress(admin: User = Depends(require_admin), db: Session = Depe
             "speed_rpm": 0.0,
             "eta_seconds": None,
         }
-    return s.config
+    cfg = dict(s.config)
+    if cfg.get("status") == "running" and cfg.get("last_updated_at"):
+        try:
+            last_dt = datetime.fromisoformat(cfg["last_updated_at"])
+            if datetime.now(timezone.utc) - last_dt > timedelta(minutes=10):
+                cfg["status"] = "failed"
+                cfg["phase"] = "Interrupted by server restart — click Scrape All 38 TN Districts to resume"
+                s.config = cfg
+                db.commit()
+        except Exception:
+            pass
+    return cfg
 
 
 @router.post("/admin/scraping/all-tn/run")
@@ -71,7 +82,15 @@ def admin_run_all_38_districts(
 ):
     s = db.query(SystemSetting).filter(SystemSetting.id == 2).first()
     if s and (s.config or {}).get("status") == "running":
-        return {"message": "Full 38-district Tamil Nadu scrape is already running."}
+        last_str = (s.config or {}).get("last_updated_at")
+        still_fresh = False
+        if last_str:
+            try:
+                still_fresh = datetime.now(timezone.utc) - datetime.fromisoformat(last_str) <= timedelta(minutes=10)
+            except Exception:
+                still_fresh = False
+        if still_fresh:
+            return {"message": "Full 38-district Tamil Nadu scrape is already running."}
     background_tasks.add_task(run_full_tn_scrape, target)
     log_activity(db, admin, "refresh", "all_tn", target, {"by": "admin"}, request)
     return {"message": f"Started full 38-district Tamil Nadu {target} scrape in background."}
