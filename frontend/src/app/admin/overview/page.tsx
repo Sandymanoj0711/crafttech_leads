@@ -67,7 +67,14 @@ export default function AdminOverviewPage() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [websiteFilter, setWebsiteFilter] = useState<WebsiteFilter>('all');
   const [hasPhoneOnly, setHasPhoneOnly] = useState(false);
+  const [onlyNew, setOnlyNew] = useState(false);
   const [visibleCount, setVisibleCount] = useState(24);
+
+  const isRecentLead = (item: any) => {
+    if (item.is_new) return true;
+    if (!item.first_seen_at) return false;
+    return Date.now() - new Date(item.first_seen_at).getTime() <= 24 * 60 * 60 * 1000;
+  };
 
   const resetFilters = () => {
     setSearch('');
@@ -75,6 +82,7 @@ export default function AdminOverviewPage() {
     setCategoryFilter('all');
     setWebsiteFilter('all');
     setHasPhoneOnly(false);
+    setOnlyNew(false);
     setVisibleCount(24);
   };
 
@@ -429,7 +437,8 @@ export default function AdminOverviewPage() {
     const noWeb = base.filter((i) => !i.website).length;
     const hasWeb = base.length - noWeb;
     const hasPhone = base.filter((i) => !!i.phone).length;
-    return { all: base.length, noWeb, hasWeb, hasPhone };
+    const newCount = base.filter((i) => isRecentLead(i)).length;
+    return { all: base.length, noWeb, hasWeb, hasPhone, newCount };
   }, [districtScopedList, categoryFilter]);
 
   const filteredList = useMemo(() => {
@@ -441,13 +450,14 @@ export default function AdminOverviewPage() {
       if (websiteFilter === 'no_website' && item.website) return false;
       if (websiteFilter === 'has_website' && !item.website) return false;
       if (hasPhoneOnly && !item.phone) return false;
+      if (onlyNew && !isRecentLead(item)) return false;
       if (q) {
         const hay = `${item.name || ''} ${cat} ${item.address || ''} ${item.district || ''} ${item.phone || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [activeList, search, districtFilter, categoryFilter, websiteFilter, hasPhoneOnly]);
+  }, [activeList, search, districtFilter, categoryFilter, websiteFilter, hasPhoneOnly, onlyNew]);
 
   const latestScrapeRuns = useMemo(
     () => Array.from(new Map(scrapeRuns.map((run) => [run.district, run])).values()).slice(0, 15),
@@ -1342,15 +1352,29 @@ export default function AdminOverviewPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
-                  <label className="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={hasPhoneOnly}
-                      onChange={(e) => setHasPhoneOnly(e.target.checked)}
-                      className="rounded border-slate-300"
-                    />
-                    Has Phone Number Only ({websiteCounts.hasPhone})
-                  </label>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={hasPhoneOnly}
+                        onChange={(e) => setHasPhoneOnly(e.target.checked)}
+                        className="rounded border-slate-300"
+                      />
+                      Has Phone Number Only ({websiteCounts.hasPhone})
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer text-emerald-800 font-medium">
+                      <input
+                        type="checkbox"
+                        checked={onlyNew}
+                        onChange={(e) => {
+                          setOnlyNew(e.target.checked);
+                          setVisibleCount(24);
+                        }}
+                        className="rounded border-emerald-400"
+                      />
+                      New Only (24h) ({websiteCounts.newCount})
+                    </label>
+                  </div>
                   <div className="flex items-center gap-3">
                     <span className="text-slate-600">
                       Showing <strong className="text-slate-900">{filteredList.length}</strong> of{' '}
@@ -1422,6 +1446,11 @@ export default function AdminOverviewPage() {
                             </div>
 
                             <div className="flex flex-wrap gap-1.5">
+                              {isRecentLead(item) && (
+                                <span className="text-xs px-2 py-0.5 rounded-full bg-[#10B981] text-[#022C22] font-bold">
+                                  NEW
+                                </span>
+                              )}
                               <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#064E3B] border border-emerald-200 font-medium">
                                 {whatTheyDo}
                               </span>
