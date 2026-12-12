@@ -6,7 +6,10 @@ export function middleware(request: NextRequest) {
   const token = request.cookies.get('craftleads_token')?.value;
   const role = request.cookies.get('craftleads_role')?.value;
 
-  const isPublic = pathname === '/login' || pathname.startsWith('/_next');
+  const isPublic =
+    pathname === '/login' ||
+    pathname.startsWith('/_next') ||
+    /\.(?:jpg|jpeg|png|gif|svg|ico|webp)$/i.test(pathname);
   if (isPublic) {
     return NextResponse.next();
   }
