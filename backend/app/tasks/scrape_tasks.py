@@ -330,16 +330,16 @@ def scrape_district(self, district: str, target: str = "all"):
                 if source_id in seen_in_batch:
                     continue
                 seen_in_batch.add(source_id)
-                name = str((p.get("displayName") or {}).get("text", "Unknown"))[:250]
+                name = str((p.get("displayName") or {}).get("text", "Unknown"))[:5000]
                 phone = normalize_phone(p.get("nationalPhoneNumber"))
                 if phone:
                     phone = phone[:50]
                 address = normalize_address(p.get("formattedAddress"))
                 if address:
-                    address = address[:250]
+                    address = address[:5000]
                 website = p.get("websiteUri")
                 if website:
-                    website = str(website)[:250]
+                    website = str(website)[:5000]
                 loc = p.get("location") or {}
                 lat, lng = loc.get("latitude"), loc.get("longitude")
 

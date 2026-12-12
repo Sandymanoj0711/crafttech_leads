@@ -1,9 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from app.config import settings
+from app.database import engine
 from app.deps import limiter
 from app.routers import (
     admin,
@@ -51,6 +53,25 @@ app.include_router(exports.router)
 app.include_router(shares.router)
 app.include_router(admin.router)
 app.include_router(scraping.router)
+
+
+@app.on_event("startup")
+def widen_text_columns():
+    """Ensure address, website, and name columns accept long text (5000+ chars)."""
+    stmts = [
+        "ALTER TABLE businesses ALTER COLUMN address TYPE TEXT",
+        "ALTER TABLE businesses ALTER COLUMN website TYPE TEXT",
+        "ALTER TABLE businesses ALTER COLUMN name TYPE TEXT",
+        "ALTER TABLE colleges ALTER COLUMN address TYPE TEXT",
+        "ALTER TABLE colleges ALTER COLUMN website TYPE TEXT",
+        "ALTER TABLE colleges ALTER COLUMN name TYPE TEXT",
+    ]
+    try:
+        with engine.begin() as conn:
+            for stmt in stmts:
+                conn.execute(text(stmt))
+    except Exception:
+        pass
 
 
 @app.api_route("/", methods=["GET", "HEAD"])
