@@ -18,12 +18,28 @@ export default function DashboardPage() {
       window.location.href = '/login';
       return;
     }
+    // Load cached data immediately so the app works offline
+    try {
+      const cachedC = localStorage.getItem('craftleads_cache_colleges');
+      const cachedB = localStorage.getItem('craftleads_cache_businesses');
+      if (cachedC) setColleges(JSON.parse(cachedC));
+      if (cachedB) setBusinesses(JSON.parse(cachedB));
+    } catch {}
+
     Promise.all([
-      apiFetch<any>('/colleges?page_size=500').catch(() => []),
-      apiFetch<any>('/businesses?page_size=500').catch(() => []),
+      apiFetch<any>('/colleges?page_size=500').catch(() => null),
+      apiFetch<any>('/businesses?page_size=500').catch(() => null),
     ]).then(([c, b]) => {
-      setColleges(Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : []);
-      setBusinesses(Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : []);
+      const cList = Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : [];
+      const bList = Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : [];
+      if (cList.length > 0) {
+        setColleges(cList);
+        try { localStorage.setItem('craftleads_cache_colleges', JSON.stringify(cList)); } catch {}
+      }
+      if (bList.length > 0) {
+        setBusinesses(bList);
+        try { localStorage.setItem('craftleads_cache_businesses', JSON.stringify(bList)); } catch {}
+      }
     });
 
     // Auto-logout immediately if admin blocks this user while logged in

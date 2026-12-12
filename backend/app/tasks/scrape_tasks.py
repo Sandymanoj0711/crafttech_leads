@@ -324,13 +324,22 @@ def scrape_district(self, district: str, target: str = "all"):
             seen_in_batch: set[str] = set()
             for p in places:
                 source_id = p.get("id")
-                if not source_id or source_id in seen_in_batch:
+                if not source_id:
+                    continue
+                source_id = str(source_id)[:250]
+                if source_id in seen_in_batch:
                     continue
                 seen_in_batch.add(source_id)
-                name = (p.get("displayName") or {}).get("text", "Unknown")
+                name = str((p.get("displayName") or {}).get("text", "Unknown"))[:250]
                 phone = normalize_phone(p.get("nationalPhoneNumber"))
+                if phone:
+                    phone = phone[:50]
                 address = normalize_address(p.get("formattedAddress"))
+                if address:
+                    address = address[:500]
                 website = p.get("websiteUri")
+                if website:
+                    website = str(website)[:250]
                 loc = p.get("location") or {}
                 lat, lng = loc.get("latitude"), loc.get("longitude")
 
@@ -368,7 +377,7 @@ def scrape_district(self, district: str, target: str = "all"):
                 else:
                     reviews = p.get("userRatingCount") or 0
                     types = p.get("types") or ["Other"]
-                    category = types[0].replace("_", " ").title()
+                    category = str(types[0]).replace("_", " ").title()[:120]
                     size = classify_business_size(reviews, category)
                     existing = db.query(Business).filter(Business.source_id == source_id).first()
                     if existing:

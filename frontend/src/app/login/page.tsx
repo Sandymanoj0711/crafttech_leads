@@ -51,8 +51,8 @@ export default function LoginPage() {
         }
       }
       localStorage.setItem('craftleads_access_token', data.access_token);
-      document.cookie = `craftleads_token=${data.access_token}; path=/`;
-      document.cookie = `craftleads_role=${data.role}; path=/`;
+      document.cookie = `craftleads_token=${data.access_token}; path=/; max-age=2592000`;
+      document.cookie = `craftleads_role=${data.role}; path=/; max-age=2592000`;
       router.push(data.role === 'admin' ? '/admin/overview' : '/dashboard');
     } catch (err: any) {
       setError(

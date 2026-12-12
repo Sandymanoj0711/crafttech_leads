@@ -1,5 +1,22 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
+function toFriendlyError(raw: string): string {
+  const lower = (raw || '').toLowerCase();
+  if (lower.includes('failed to fetch') || lower.includes('network')) {
+    return 'You appear to be offline or the server is waking up. Showing saved data if available.';
+  }
+  if (lower.includes('inactive') || lower.includes('blocked')) {
+    return 'Your account has been blocked by the administrator.';
+  }
+  if (lower.includes('invalid credentials') || lower.includes('incorrect')) {
+    return 'Incorrect email/username or password. Please check and try again.';
+  }
+  if (lower.includes('value too long') || lower.includes('truncation')) {
+    return 'Some external listing text was too long and has been skipped.';
+  }
+  return raw || 'Something went wrong. Please try again.';
+}
+
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token =
     typeof window !== 'undefined' ? localStorage.getItem('craftleads_access_token') : null;
@@ -12,22 +29,32 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers,
-    credentials: 'include',
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers,
+      credentials: 'include',
+    });
+  } catch {
+    throw new Error(toFriendlyError('Failed to fetch'));
+  }
 
   if (!res.ok) {
-    if ((res.status === 401 || res.status === 403) && !path.startsWith('/auth/login') && typeof window !== 'undefined') {
+    const err = await res.json().catch(() => ({ detail: 'Request failed' }));
+    const detail = String(err.detail || 'Request failed');
+    // Only auto-logout when blocked (403) or explicitly unauthorized on /auth/me
+    if (
+      typeof window !== 'undefined' &&
+      !path.startsWith('/auth/login') &&
+      (res.status === 403 || (res.status === 401 && path === '/auth/me'))
+    ) {
       localStorage.removeItem('craftleads_access_token');
-      sessionStorage.clear();
       document.cookie = 'craftleads_token=; path=/; max-age=0';
       document.cookie = 'craftleads_role=; path=/; max-age=0';
       window.location.href = '/login';
     }
-    const err = await res.json().catch(() => ({ detail: 'Request failed' }));
-    throw new Error(err.detail || 'Request failed');
+    throw new Error(toFriendlyError(detail));
   }
   return res.json();
 }
