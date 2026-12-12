@@ -19,6 +19,7 @@ import {
   AlertCircle,
   UserPlus,
   Bookmark,
+  Sparkles,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 
@@ -1447,7 +1448,8 @@ export default function AdminOverviewPage() {
 
                             <div className="flex flex-wrap gap-1.5">
                               {isRecentLead(item) && (
-                                <span className="text-xs px-2 py-0.5 rounded-full bg-[#10B981] text-[#022C22] font-bold">
+                                <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-[#10B981] text-[#022C22] font-bold">
+                                  <Sparkles className="w-3 h-3" />
                                   NEW
                                 </span>
                               )}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { GraduationCap, Building2, LogOut, Search, Phone, Globe, MapPin, Star, MessageCircle } from 'lucide-react';
+import { GraduationCap, Building2, LogOut, Search, Phone, Globe, MapPin, Star, MessageCircle, Sparkles } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 
 export default function DashboardPage() {
@@ -206,6 +206,12 @@ export default function DashboardPage() {
                   )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
+                  {(item.is_new || (item.first_seen_at && Date.now() - new Date(item.first_seen_at).getTime() <= 86400000)) && (
+                    <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-[#10B981] text-[#022C22] font-bold">
+                      <Sparkles className="w-3 h-3" />
+                      NEW
+                    </span>
+                  )}
                   <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#064E3B] border border-emerald-200 font-medium">
                     {item.category || item.college_type || (tab === 'colleges' ? 'College' : 'Business')}
                   </span>
