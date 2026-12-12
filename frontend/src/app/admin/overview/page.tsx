@@ -202,7 +202,7 @@ export default function AdminOverviewPage() {
       if (!sList.some((r: any) => r.status === 'running') && p?.status !== 'running') {
         loadData(true);
       }
-    }, 4000);
+    }, 10000);
     return () => {
       clearInterval(tick);
       clearInterval(timer);
