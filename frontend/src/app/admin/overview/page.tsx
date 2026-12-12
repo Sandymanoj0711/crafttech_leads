@@ -107,60 +107,36 @@ export default function AdminOverviewPage() {
   const loadData = async (showFeedback = false) => {
     setLoading(true);
     try {
-      const pColleges = apiFetch<any>('/colleges?page_size=10000')
-        .then((c) => {
-          const list = Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : [];
-          if (list.length > 0) {
-            setColleges(list);
-            try { localStorage.setItem('craftleads_cache_colleges', JSON.stringify(list)); } catch {}
-          }
-          return list;
-        })
-        .catch(() => colleges);
+      // Load in small batches of 2 so Supabase Free Session Pooler never hits MaxClients
+      const [c, b] = await Promise.all([
+        apiFetch<any>('/colleges?page_size=10000').catch(() => null),
+        apiFetch<any>('/businesses?page_size=10000').catch(() => null),
+      ]);
+      const cList = c ? (Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : []) : colleges;
+      const bList = b ? (Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : []) : businesses;
+      if (c && cList.length > 0) {
+        setColleges(cList);
+        try { localStorage.setItem('craftleads_cache_colleges', JSON.stringify(cList)); } catch {}
+      }
+      if (b && bList.length > 0) {
+        setBusinesses(bList);
+        try { localStorage.setItem('craftleads_cache_businesses', JSON.stringify(bList)); } catch {}
+      }
 
-      const pBusinesses = apiFetch<any>('/businesses?page_size=10000')
-        .then((b) => {
-          const list = Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : [];
-          if (list.length > 0) {
-            setBusinesses(list);
-            try { localStorage.setItem('craftleads_cache_businesses', JSON.stringify(list)); } catch {}
-          }
-          return list;
-        })
-        .catch(() => businesses);
+      const [s, p] = await Promise.all([
+        apiFetch<any>('/admin/scraping').catch(() => null),
+        apiFetch<any>('/admin/scraping/progress').catch(() => null),
+      ]);
+      if (s) setScrapeRuns(Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : []);
+      if (p) setTnProgress(p);
 
-      const pScraping = apiFetch<any>('/admin/scraping')
-        .then((s) => {
-          const list = Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : [];
-          setScrapeRuns(list);
-          return list;
-        })
-        .catch(() => []);
+      const [u, f] = await Promise.all([
+        apiFetch<any>('/admin/users').catch(() => null),
+        apiFetch<any>('/saved/admin/all').catch(() => null),
+      ]);
+      if (u) setUsers(Array.isArray(u) ? u : Array.isArray(u?.items) ? u.items : []);
+      if (f) setTeamFavourites(Array.isArray(f) ? f : []);
 
-      const pProgress = apiFetch<any>('/admin/scraping/progress')
-        .then((p) => {
-          setTnProgress(p);
-          return p;
-        })
-        .catch(() => null);
-
-      const pUsers = apiFetch<any>('/admin/users')
-        .then((u) => {
-          const list = Array.isArray(u) ? u : Array.isArray(u?.items) ? u.items : [];
-          setUsers(list);
-          return list;
-        })
-        .catch(() => []);
-
-      const pTeamFavs = apiFetch<any>('/saved/admin/all')
-        .then((f) => {
-          const list = Array.isArray(f) ? f : [];
-          setTeamFavourites(list);
-          return list;
-        })
-        .catch(() => []);
-
-      const [cList, bList] = await Promise.all([pColleges, pBusinesses, pScraping, pProgress, pUsers, pTeamFavs]);
       if (showFeedback) {
         setStatusMsg(`Refreshed: ${cList.length} colleges, ${bList.length} businesses.`);
       }
@@ -875,6 +851,28 @@ export default function AdminOverviewPage() {
                 )}
               </div>
 
+              {/* Safe Usage Guide (Do's & Don'ts) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="p-4 rounded-xl bg-[#ECFDF5] border border-emerald-200 space-y-1.5">
+                  <div className="font-semibold text-[#064E3B] text-sm">✓ What to Do (Safe Usage)</div>
+                  <ul className="list-disc pl-4 space-y-1 text-emerald-900">
+                    <li>Let the <strong>12:00 AM IST Auto Scrape</strong> update all 38 districts daily.</li>
+                    <li>Use <strong>Manual District Scrape</strong> only for one specific district at a time.</li>
+                    <li>If a scrape is running, new clicks are safely added to the <strong>Queue</strong>.</li>
+                    <li>Click <strong>Refresh Data</strong> once after a scrape completes to view new leads.</li>
+                  </ul>
+                </div>
+                <div className="p-4 rounded-xl bg-[#FEF2F2] border border-red-200 space-y-1.5">
+                  <div className="font-semibold text-[#B91C1C] text-sm">✕ What Not to Do (Avoid Errors)</div>
+                  <ul className="list-disc pl-4 space-y-1 text-red-900">
+                    <li>Do not spam the <strong>Scrape</strong> or <strong>Refresh Data</strong> buttons repeatedly.</li>
+                    <li>Do not open multiple admin tabs at once (protects Supabase connection limits).</li>
+                    <li>Do not cancel a scrape mid-way unless necessary — let it finish saving.</li>
+                    <li>Your existing data is always safe: scraping never deletes saved records.</li>
+                  </ul>
+                </div>
+              </div>
+
               {/* Today's New Leads Summary Cards */}
               {(() => {
                 const todayStr = new Date().toDateString();
@@ -882,13 +880,7 @@ export default function AdminOverviewPage() {
                   item.first_seen_at && new Date(item.first_seen_at).toDateString() === todayStr;
                 const newCollegesToday = colleges.filter(isToday).length;
                 const newBusinessesToday = businesses.filter(isToday).length;
-                const runsNewToday = scrapeRuns
-                  .filter((r) => r.started_at && new Date(r.started_at).toDateString() === todayStr)
-                  .reduce((sum, r) => sum + (Number(r.new_count) || 0), 0);
-                const totalNewToday =
-                  newCollegesToday + newBusinessesToday > 0
-                    ? newCollegesToday + newBusinessesToday
-                    : runsNewToday;
+                const totalNewToday = newCollegesToday + newBusinessesToday;
 
                 // Group colleges & businesses by date (YYYY-MM-DD) for daily history
                 const dailyMap = new Map<string, { colleges: number; businesses: number }>();
