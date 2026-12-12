@@ -53,6 +53,11 @@ app.include_router(admin.router)
 app.include_router(scraping.router)
 
 
-@app.get("/health")
+@app.api_route("/", methods=["GET", "HEAD"])
+def root():
+    return {"status": "ok", "service": "CraftLeads API"}
+
+
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health():
     return {"status": "ok", "service": "CraftLeads API"}
