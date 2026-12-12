@@ -14,6 +14,141 @@ from app.services.scrapers.tn_districts import (
 from app.tasks.celery_app import celery_app
 
 
+def _classify_college(name: str, types: list[str] | None = None) -> tuple[str, str]:
+    """Classify college stream/gender and management type from its name and place types."""
+    text = f"{name} {' '.join(types or [])}".lower()
+
+    # Management type
+    if any(k in text for k in ("government", "govt", "anna university", "bharathiar", "madras university", "periyar university", "alagappa")):
+        mgmt = "government"
+    elif "aided" in text:
+        mgmt = "aided"
+    else:
+        mgmt = "private"
+
+    # Stream
+    if any(k in text for k in ("arts", "science", "commerce", "humanities")):
+        stream = "Arts & Science"
+    elif any(k in text for k in ("medical", "mbbs", "dental", "bds", "ayush", "siddha")):
+        stream = "Medical & Dental"
+    elif any(k in text for k in ("nursing", "pharmacy", "pharma", "paramedical", "physiotherapy")):
+        stream = "Nursing & Pharmacy"
+    elif "law" in text:
+        stream = "Law"
+    elif any(k in text for k in ("education", "b.ed", "teacher")):
+        stream = "Education"
+    elif "polytechnic" in text or "diploma" in text:
+        stream = "Polytechnic"
+    elif any(k in text for k in ("agriculture", "agri", "veterinary", "horticulture")):
+        stream = "Agriculture & Veterinary"
+    elif any(k in text for k in ("management", "mba", "business school", "pgdm")):
+        stream = "Management"
+    elif any(k in text for k in ("engineering", "technology", "institute of tech")):
+        stream = "Engineering"
+    else:
+        stream = "Other Higher Ed"
+
+    # Gender
+    if any(k in text for k in ("women", "womens", "women's", "girls", "mahila")):
+        gender = "Girls"
+    elif any(k in text for k in ("boys", "men's")):
+        gender = "Boys"
+    else:
+        gender = "Co-ed"
+
+    return f"{stream} ({gender})", mgmt
+
+
+def _update_progress(db, payload: dict):
+    s = db.query(SystemSetting).filter(SystemSetting.id == 2).first()
+    if not s:
+        s = SystemSetting(id=2, config=payload)
+        db.add(s)
+    else:
+        s.config = {**(s.config or {}), **payload}
+    db.commit()
+
+
+def run_full_tn_scrape(target: str = "all"):
+    """Background job to scrape all 38 Tamil Nadu districts with real-time progress tracking."""
+    db = SessionLocal()
+    started = datetime.now(timezone.utc)
+    total_districts = len(TN_DISTRICTS)
+    total_collected = 0
+    total_saved = 0
+    try:
+        _update_progress(
+            db,
+            {
+                "status": "running",
+                "phase": "Initializing scraping",
+                "current_district": TN_DISTRICTS[0],
+                "current_category": "Colleges & Businesses" if target == "all" else target,
+                "districts_done": 0,
+                "districts_total": total_districts,
+                "records_collected": 0,
+                "records_saved": 0,
+                "started_at": started.isoformat(),
+                "last_updated_at": started.isoformat(),
+                "speed_rpm": 0.0,
+                "eta_seconds": None,
+            },
+        )
+        for idx, d in enumerate(TN_DISTRICTS):
+            _update_progress(
+                db,
+                {
+                    "phase": f"Fetching & processing {d}",
+                    "current_district": d,
+                    "current_category": "All college streams & business sectors" if target == "all" else target,
+                    "districts_done": idx,
+                    "last_updated_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
+            res = scrape_district(d, target)
+            if isinstance(res, dict):
+                total_collected += res.get("new", 0) + res.get("updated", 0)
+                total_saved += res.get("new", 0)
+            elapsed_sec = max((datetime.now(timezone.utc) - started).total_seconds(), 1.0)
+            speed_rpm = round((total_collected / elapsed_sec) * 60.0, 1)
+            done = idx + 1
+            remaining = total_districts - done
+            eta_sec = int((elapsed_sec / done) * remaining) if done > 0 else None
+            _update_progress(
+                db,
+                {
+                    "phase": "Saving data to database",
+                    "districts_done": done,
+                    "records_collected": total_collected,
+                    "records_saved": total_saved,
+                    "speed_rpm": speed_rpm,
+                    "eta_seconds": eta_sec,
+                    "last_updated_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
+        _update_progress(
+            db,
+            {
+                "status": "completed",
+                "phase": "Scraping completed",
+                "districts_done": total_districts,
+                "eta_seconds": 0,
+                "last_updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+    except Exception as exc:
+        _update_progress(
+            db,
+            {
+                "status": "failed",
+                "phase": f"Failed: {str(exc)[:120]}",
+                "last_updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+    finally:
+        db.close()
+
+
 @celery_app.task(name="app.tasks.scrape_tasks.scrape_all_districts")
 def scrape_all_districts():
     db = SessionLocal()
@@ -29,6 +164,141 @@ def scrape_all_districts():
     return {"queued": len(TN_DISTRICTS)}
 
 
+def _classify_college(name: str, types: list[str] | None = None) -> tuple[str, str]:
+    """Classify college stream/gender and management type from its name and place types."""
+    text = f"{name} {' '.join(types or [])}".lower()
+
+    # Management type
+    if any(k in text for k in ("government", "govt", "anna university", "bharathiar", "madras university", "periyar university", "alagappa")):
+        mgmt = "government"
+    elif "aided" in text:
+        mgmt = "aided"
+    else:
+        mgmt = "private"
+
+    # Stream
+    if any(k in text for k in ("arts", "science", "commerce", "humanities")):
+        stream = "Arts & Science"
+    elif any(k in text for k in ("medical", "mbbs", "dental", "bds", "ayush", "siddha")):
+        stream = "Medical & Dental"
+    elif any(k in text for k in ("nursing", "pharmacy", "pharma", "paramedical", "physiotherapy")):
+        stream = "Nursing & Pharmacy"
+    elif "law" in text:
+        stream = "Law"
+    elif any(k in text for k in ("education", "b.ed", "teacher")):
+        stream = "Education"
+    elif "polytechnic" in text or "diploma" in text:
+        stream = "Polytechnic"
+    elif any(k in text for k in ("agriculture", "agri", "veterinary", "horticulture")):
+        stream = "Agriculture & Veterinary"
+    elif any(k in text for k in ("management", "mba", "business school", "pgdm")):
+        stream = "Management"
+    elif any(k in text for k in ("engineering", "technology", "institute of tech")):
+        stream = "Engineering"
+    else:
+        stream = "Other Higher Ed"
+
+    # Gender
+    if any(k in text for k in ("women", "womens", "women's", "girls", "mahila")):
+        gender = "Girls"
+    elif any(k in text for k in ("boys", "men's")):
+        gender = "Boys"
+    else:
+        gender = "Co-ed"
+
+    return f"{stream} ({gender})", mgmt
+
+
+def _update_progress(db, payload: dict):
+    s = db.query(SystemSetting).filter(SystemSetting.id == 2).first()
+    if not s:
+        s = SystemSetting(id=2, config=payload)
+        db.add(s)
+    else:
+        s.config = {**(s.config or {}), **payload}
+    db.commit()
+
+
+def run_full_tn_scrape(target: str = "all"):
+    """Background job to scrape all 38 Tamil Nadu districts with real-time progress tracking."""
+    db = SessionLocal()
+    started = datetime.now(timezone.utc)
+    total_districts = len(TN_DISTRICTS)
+    total_collected = 0
+    total_saved = 0
+    try:
+        _update_progress(
+            db,
+            {
+                "status": "running",
+                "phase": "Initializing scraping",
+                "current_district": TN_DISTRICTS[0],
+                "current_category": "Colleges & Businesses" if target == "all" else target,
+                "districts_done": 0,
+                "districts_total": total_districts,
+                "records_collected": 0,
+                "records_saved": 0,
+                "started_at": started.isoformat(),
+                "last_updated_at": started.isoformat(),
+                "speed_rpm": 0.0,
+                "eta_seconds": None,
+            },
+        )
+        for idx, d in enumerate(TN_DISTRICTS):
+            _update_progress(
+                db,
+                {
+                    "phase": f"Fetching & processing {d}",
+                    "current_district": d,
+                    "current_category": "All college streams & business sectors" if target == "all" else target,
+                    "districts_done": idx,
+                    "last_updated_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
+            res = scrape_district(d, target)
+            if isinstance(res, dict):
+                total_collected += res.get("new", 0) + res.get("updated", 0)
+                total_saved += res.get("new", 0)
+            elapsed_sec = max((datetime.now(timezone.utc) - started).total_seconds(), 1.0)
+            speed_rpm = round((total_collected / elapsed_sec) * 60.0, 1)
+            done = idx + 1
+            remaining = total_districts - done
+            eta_sec = int((elapsed_sec / done) * remaining) if done > 0 else None
+            _update_progress(
+                db,
+                {
+                    "phase": "Saving data to database",
+                    "districts_done": done,
+                    "records_collected": total_collected,
+                    "records_saved": total_saved,
+                    "speed_rpm": speed_rpm,
+                    "eta_seconds": eta_sec,
+                    "last_updated_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
+        _update_progress(
+            db,
+            {
+                "status": "completed",
+                "phase": "Scraping completed",
+                "districts_done": total_districts,
+                "eta_seconds": 0,
+                "last_updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+    except Exception as exc:
+        _update_progress(
+            db,
+            {
+                "status": "failed",
+                "phase": f"Failed: {str(exc)[:120]}",
+                "last_updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+    finally:
+        db.close()
+
+
 @celery_app.task(
     name="app.tasks.scrape_tasks.scrape_district",
     bind=True,
@@ -36,6 +306,7 @@ def scrape_all_districts():
     default_retry_delay=60,
 )
 def scrape_district(self, district: str, target: str = "all"):
+    district = district.strip().title()
     db = SessionLocal()
     run = ScrapeRun(district=district, source=f"serper:{target}", status="running")
     db.add(run)
@@ -50,10 +321,12 @@ def scrape_district(self, district: str, target: str = "all"):
     try:
         for kind in kinds:
             places = fetch_places_for_district(district, kind)
+            seen_in_batch: set[str] = set()
             for p in places:
                 source_id = p.get("id")
-                if not source_id:
+                if not source_id or source_id in seen_in_batch:
                     continue
+                seen_in_batch.add(source_id)
                 name = (p.get("displayName") or {}).get("text", "Unknown")
                 phone = normalize_phone(p.get("nationalPhoneNumber"))
                 address = normalize_address(p.get("formattedAddress"))
@@ -62,9 +335,12 @@ def scrape_district(self, district: str, target: str = "all"):
                 lat, lng = loc.get("latitude"), loc.get("longitude")
 
                 if kind == "college":
+                    cat_label, mgmt_type = _classify_college(name, p.get("types"))
                     existing = db.query(College).filter(College.source_id == source_id).first()
                     if existing:
                         existing.last_seen_at = now
+                        existing.category = cat_label
+                        existing.college_type = mgmt_type
                         if existing.phone != phone or existing.website != website:
                             existing.phone = phone
                             existing.website = website
@@ -75,8 +351,8 @@ def scrape_district(self, district: str, target: str = "all"):
                             College(
                                 source_id=source_id,
                                 name=name,
-                                college_type="private",
-                                category="Engineering",
+                                college_type=mgmt_type,
+                                category=cat_label,
                                 district=district,
                                 phone=phone,
                                 address=address,
@@ -130,10 +406,11 @@ def scrape_district(self, district: str, target: str = "all"):
         db.commit()
         return {"district": district, "new": new_count, "updated": updated_count}
     except Exception as exc:
+        db.rollback()
         run.status = "failed"
-        run.error = str(exc)
+        run.error = str(exc)[:500]
         run.finished_at = datetime.now(timezone.utc)
         db.commit()
-        raise self.retry(exc=exc, countdown=2 ** self.request.retries * 30)
+        return {"district": district, "status": "failed", "error": str(exc)}
     finally:
         db.close()

@@ -7,13 +7,26 @@ from app.deps import get_current_user, limiter, require_admin
 from app.models.scrape_run import ScrapeRun, SystemSetting
 from app.models.user import User
 from app.services.activity_service import log_activity
-from app.tasks.scrape_tasks import scrape_district
+from app.tasks.scrape_tasks import run_full_tn_scrape, scrape_district
 
 router = APIRouter(tags=["scraping"])
 
 
 @router.get("/admin/scraping")
 def list_scrape_runs(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    stale_cutoff = datetime.now(timezone.utc) - timedelta(minutes=3)
+    stale_runs = (
+        db.query(ScrapeRun)
+        .filter(ScrapeRun.status == "running", ScrapeRun.started_at < stale_cutoff)
+        .all()
+    )
+    if stale_runs:
+        now = datetime.now(timezone.utc)
+        for r in stale_runs:
+            r.status = "failed"
+            r.error = "Timed out or interrupted by server restart"
+            r.finished_at = now
+        db.commit()
     return db.query(ScrapeRun).order_by(ScrapeRun.started_at.desc()).limit(100).all()
 
 
@@ -29,6 +42,39 @@ MAJOR_TN_DISTRICTS = [
     "Thanjavur",
     "Tiruppur",
 ]
+
+
+@router.get("/admin/scraping/progress")
+def get_scrape_progress(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    s = db.query(SystemSetting).filter(SystemSetting.id == 2).first()
+    if not s or not s.config:
+        return {
+            "status": "idle",
+            "phase": "Ready to scrape",
+            "districts_done": 0,
+            "districts_total": 38,
+            "records_collected": 0,
+            "records_saved": 0,
+            "speed_rpm": 0.0,
+            "eta_seconds": None,
+        }
+    return s.config
+
+
+@router.post("/admin/scraping/all-tn/run")
+def admin_run_all_38_districts(
+    background_tasks: BackgroundTasks,
+    request: Request,
+    target: str = "all",
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    s = db.query(SystemSetting).filter(SystemSetting.id == 2).first()
+    if s and (s.config or {}).get("status") == "running":
+        return {"message": "Full 38-district Tamil Nadu scrape is already running."}
+    background_tasks.add_task(run_full_tn_scrape, target)
+    log_activity(db, admin, "refresh", "all_tn", target, {"by": "admin"}, request)
+    return {"message": f"Started full 38-district Tamil Nadu {target} scrape in background."}
 
 
 @router.post("/admin/scraping/all/run")
@@ -54,7 +100,8 @@ def admin_run_district(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    cutoff = datetime.now(timezone.utc) - timedelta(minutes=5)
+    district = district.strip().title()
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=3)
     already_running = (
         db.query(ScrapeRun)
         .filter(

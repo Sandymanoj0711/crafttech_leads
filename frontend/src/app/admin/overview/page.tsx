@@ -18,10 +18,11 @@ import {
   MessageCircle,
   AlertCircle,
   UserPlus,
+  Bookmark,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 
-type Tab = 'overview' | 'colleges' | 'businesses' | 'scraping' | 'users';
+type Tab = 'overview' | 'colleges' | 'businesses' | 'favorites' | 'scraping' | 'users';
 type WebsiteFilter = 'all' | 'no_website' | 'has_website';
 
 export default function AdminOverviewPage() {
@@ -35,6 +36,10 @@ export default function AdminOverviewPage() {
   const [statusMsg, setStatusMsg] = useState('');
   const [loading, setLoading] = useState(true);
   const [scrapingBusy, setScrapingBusy] = useState(false);
+  const [scrapeElapsed, setScrapeElapsed] = useState(0);
+  const [tnProgress, setTnProgress] = useState<any>(null);
+  const [savedColleges, setSavedColleges] = useState<any[]>([]);
+  const [savedBusinesses, setSavedBusinesses] = useState<any[]>([]);
 
   // Create user state
   const [newUserName, setNewUserName] = useState('');
@@ -90,6 +95,13 @@ export default function AdminOverviewPage() {
         })
         .catch(() => []);
 
+      const pProgress = apiFetch<any>('/admin/scraping/progress')
+        .then((p) => {
+          setTnProgress(p);
+          return p;
+        })
+        .catch(() => null);
+
       const pUsers = apiFetch<any>('/admin/users')
         .then((u) => {
           const list = Array.isArray(u) ? u : Array.isArray(u?.items) ? u.items : [];
@@ -98,7 +110,7 @@ export default function AdminOverviewPage() {
         })
         .catch(() => []);
 
-      const [cList, bList] = await Promise.all([pColleges, pBusinesses, pScraping, pUsers]);
+      const [cList, bList] = await Promise.all([pColleges, pBusinesses, pScraping, pProgress, pUsers]);
       if (showFeedback) {
         setStatusMsg(`Refreshed: ${cList.length} colleges, ${bList.length} businesses.`);
       }
@@ -119,9 +131,50 @@ export default function AdminOverviewPage() {
       if (cachedC) setColleges(JSON.parse(cachedC));
       if (cachedB) setBusinesses(JSON.parse(cachedB));
       if (cachedC || cachedB) setLoading(false);
+      const sc = localStorage.getItem('craftleads_saved_colleges');
+      const sb = localStorage.getItem('craftleads_saved_businesses');
+      if (sc) setSavedColleges(JSON.parse(sc));
+      if (sb) setSavedBusinesses(JSON.parse(sb));
     } catch {}
     loadData();
   }, [router]);
+
+  // Auto-refresh scrape status every 4s while any district or full-TN job is running + live 1s timer
+  useEffect(() => {
+    const hasRunning =
+      scrapeRuns.some((r) => r.status === 'running') || tnProgress?.status === 'running';
+    if (!hasRunning) {
+      setScrapeElapsed(0);
+      return;
+    }
+    const tick = setInterval(() => {
+      if (tnProgress?.started_at) {
+        const diff = Math.max(
+          0,
+          Math.floor((Date.now() - new Date(tnProgress.started_at).getTime()) / 1000)
+        );
+        setScrapeElapsed(diff);
+      } else {
+        setScrapeElapsed((s) => s + 1);
+      }
+    }, 1000);
+    const timer = setInterval(async () => {
+      const [s, p] = await Promise.all([
+        apiFetch<any>('/admin/scraping').catch(() => []),
+        apiFetch<any>('/admin/scraping/progress').catch(() => null),
+      ]);
+      const sList = Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : [];
+      setScrapeRuns(sList);
+      if (p) setTnProgress(p);
+      if (!sList.some((r: any) => r.status === 'running') && p?.status !== 'running') {
+        loadData(true);
+      }
+    }, 4000);
+    return () => {
+      clearInterval(tick);
+      clearInterval(timer);
+    };
+  }, [scrapeRuns, tnProgress?.status, tnProgress?.started_at]);
 
   const handleRunScrape = async (target: 'all' | 'college' | 'business' = 'all') => {
     setStatusMsg(`Starting ${target} scrape for ${district}...`);
@@ -139,6 +192,50 @@ export default function AdminOverviewPage() {
     } finally {
       setScrapingBusy(false);
     }
+  };
+
+  const handleRunAll38TN = async (target: 'all' | 'college' | 'business' = 'all') => {
+    setStatusMsg('Starting full 38-district Tamil Nadu scrape in background...');
+    setScrapingBusy(true);
+    try {
+      const res = await apiFetch<{ message: string }>(`/admin/scraping/all-tn/run?target=${target}`, {
+        method: 'POST',
+      });
+      setStatusMsg(res.message || 'Started full 38-district Tamil Nadu scrape.');
+      const p = await apiFetch<any>('/admin/scraping/progress').catch(() => null);
+      if (p) setTnProgress(p);
+    } catch (err: any) {
+      setStatusMsg(err.message || 'Failed to start full TN scrape');
+    } finally {
+      setScrapingBusy(false);
+    }
+  };
+
+  const formatHMS = (sec: number) => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');
+  };
+
+  const exportFilteredCSV = () => {
+    const headers = ['Name', 'Category', 'District', 'Phone', 'Website', 'Address'];
+    const rows = filteredList.map((item) => [
+      `"${String(item.name || '').replace(/"/g, '""')}"`,
+      `"${String(item.category || item.college_type || '').replace(/"/g, '""')}"`,
+      `"${String(item.district || '').replace(/"/g, '""')}"`,
+      `"${String(item.phone || '').replace(/"/g, '""')}"`,
+      `"${String(item.website || '').replace(/"/g, '""')}"`,
+      `"${String(item.address || '').replace(/"/g, '""')}"`,
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `craftleads_${tab}_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleRunAllDistricts = async (target: 'all' | 'college' | 'business' = 'all') => {
@@ -244,10 +341,45 @@ export default function AdminOverviewPage() {
   const nonWebsiteBusinesses = businesses.filter((b) => !b.website).length;
   const nonWebsiteColleges = colleges.filter((c) => !c.website).length;
 
+  const toggleSaveLead = (item: any, kind: 'college' | 'business') => {
+    const key = item.id || item.source_id || item.name;
+    if (kind === 'college') {
+      setSavedColleges((prev) => {
+        const exists = prev.some((x) => (x.id || x.source_id || x.name) === key);
+        const next = exists
+          ? prev.filter((x) => (x.id || x.source_id || x.name) !== key)
+          : [item, ...prev];
+        try { localStorage.setItem('craftleads_saved_colleges', JSON.stringify(next)); } catch {}
+        return next;
+      });
+    } else {
+      setSavedBusinesses((prev) => {
+        const exists = prev.some((x) => (x.id || x.source_id || x.name) === key);
+        const next = exists
+          ? prev.filter((x) => (x.id || x.source_id || x.name) !== key)
+          : [item, ...prev];
+        try { localStorage.setItem('craftleads_saved_businesses', JSON.stringify(next)); } catch {}
+        return next;
+      });
+    }
+  };
+
+  const isLeadSaved = (item: any, kind: 'college' | 'business') => {
+    const key = item.id || item.source_id || item.name;
+    const list = kind === 'college' ? savedColleges : savedBusinesses;
+    return list.some((x) => (x.id || x.source_id || x.name) === key);
+  };
+
   const navItems: { id: Tab; label: string; icon: any; count?: number }[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'colleges', label: 'Colleges', icon: GraduationCap, count: colleges.length },
     { id: 'businesses', label: 'Businesses', icon: Building2, count: businesses.length },
+    {
+      id: 'favorites',
+      label: 'Favorites',
+      icon: Bookmark,
+      count: savedColleges.length + savedBusinesses.length,
+    },
     { id: 'scraping', label: 'Scraping', icon: Radar },
     { id: 'users', label: 'Users', icon: Users, count: users.length },
   ];
@@ -435,6 +567,61 @@ export default function AdminOverviewPage() {
                 </div>
               </div>
 
+              {/* Analytics Charts */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                  <h3 className="text-sm font-semibold text-slate-900">College Streams &amp; Management</h3>
+                  {[
+                    { label: 'Arts & Science', count: colleges.filter((c) => String(c.category || '').includes('Arts')).length, color: 'bg-emerald-600' },
+                    { label: 'Engineering', count: colleges.filter((c) => String(c.category || '').includes('Engineering')).length, color: 'bg-teal-600' },
+                    { label: 'Medical / Nursing / Pharma', count: colleges.filter((c) => /Medical|Nursing|Dental|Pharmacy/i.test(c.category || '')).length, color: 'bg-sky-600' },
+                    { label: 'Government / Aided', count: colleges.filter((c) => c.college_type === 'government' || c.college_type === 'aided').length, color: 'bg-amber-500' },
+                    { label: 'Girls / Women Colleges', count: colleges.filter((c) => String(c.category || '').includes('Girls')).length, color: 'bg-rose-500' },
+                  ].map((row) => {
+                    const pct = colleges.length ? Math.round((row.count / colleges.length) * 100) : 0;
+                    return (
+                      <div key={row.label} className="space-y-1 text-xs">
+                        <div className="flex justify-between">
+                          <span className="font-medium text-slate-700">{row.label}</span>
+                          <span className="font-mono text-slate-600">{row.count} ({pct}%)</span>
+                        </div>
+                        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div className={`h-full ${row.color}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                  <h3 className="text-sm font-semibold text-slate-900">Top Districts (Colleges + Businesses)</h3>
+                  {Array.from(
+                    [...colleges, ...businesses].reduce((acc, item) => {
+                      const d = item.district || 'Unknown';
+                      acc.set(d, (acc.get(d) || 0) + 1);
+                      return acc;
+                    }, new Map<string, number>())
+                  )
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 6)
+                    .map(([dist, cnt]) => {
+                      const total = colleges.length + businesses.length || 1;
+                      const pct = Math.round((cnt / total) * 100);
+                      return (
+                        <div key={dist} className="space-y-1 text-xs">
+                          <div className="flex justify-between">
+                            <span className="font-medium text-slate-700">{dist}</span>
+                            <span className="font-mono text-slate-600">{cnt} leads</span>
+                          </div>
+                          <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div className="h-full bg-[#064E3B]" style={{ width: `${Math.max(pct, 4)}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+
               <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="text-base font-semibold text-slate-900">Latest District Scrapes</h2>
@@ -485,6 +672,59 @@ export default function AdminOverviewPage() {
                   Fetch real Tamil Nadu colleges and businesses separately or together. Original saved data is always preserved.
                 </p>
               </div>
+              {/* Circular Progress & Live Timer */}
+              {(tnProgress?.status === 'running' || tnProgress?.status === 'completed') && (
+                <div className="p-5 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex flex-col sm:flex-row items-center gap-6">
+                  {(() => {
+                    const done = tnProgress?.districts_done || 0;
+                    const total = tnProgress?.districts_total || 38;
+                    const pct = tnProgress?.status === 'completed' ? 100 : Math.min(99, Math.round((done / total) * 100));
+                    const radius = 52;
+                    const circ = 2 * Math.PI * radius;
+                    const offset = circ - (pct / 100) * circ;
+                    return (
+                      <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
+                        <svg className="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
+                          <circle cx="60" cy="60" r={radius} stroke="#E2E8F0" strokeWidth="10" fill="none" />
+                          <circle
+                            cx="60"
+                            cy="60"
+                            r={radius}
+                            stroke="#064E3B"
+                            strokeWidth="10"
+                            fill="none"
+                            strokeDasharray={circ}
+                            strokeDashoffset={offset}
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                          <span className="text-xl font-bold text-[#064E3B]">{pct}%</span>
+                          <span className="text-[10px] font-mono text-slate-600">{formatHMS(scrapeElapsed)}</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                  <div className="space-y-1.5 text-sm flex-1">
+                    <div className="font-semibold text-slate-900">
+                      {tnProgress?.phase || 'Scraping in progress'}
+                    </div>
+                    <div className="text-xs text-slate-600">
+                      District: <strong>{tnProgress?.current_district || '—'}</strong> ({tnProgress?.districts_done || 0}/{tnProgress?.districts_total || 38}) ·{' '}
+                      Collected: <strong>{tnProgress?.records_collected || 0}</strong> ·{' '}
+                      Speed: <strong>{tnProgress?.speed_rpm || 0} rec/min</strong>
+                    </div>
+                    <div className="text-xs font-mono text-slate-500">
+                      {tnProgress?.status === 'completed'
+                        ? 'Completed!'
+                        : tnProgress?.eta_seconds
+                        ? `Estimated remaining: ${formatHMS(tnProgress.eta_seconds)}`
+                        : 'Estimating workload...'}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5">
                 <input
                   type="text"
@@ -521,17 +761,25 @@ export default function AdminOverviewPage() {
                 <button
                   type="button"
                   disabled={scrapingBusy}
-                  onClick={() => handleRunAllDistricts('all')}
+                  onClick={() => handleRunAll38TN('all')}
                   className="w-full sm:w-auto px-4 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-800 disabled:opacity-60"
                 >
-                  {scrapingBusy ? 'Working...' : 'Scrape All 10 Major TN Districts'}
+                  {scrapingBusy ? 'Working...' : 'Scrape All 38 TN Districts'}
                 </button>
               </div>
 
               <div className="pt-4 border-t border-slate-100">
-                <h3 className="text-sm font-semibold text-slate-900 mb-3">
-                  Recent Scrape Runs (Latest per District)
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Recent Scrape Runs (Latest per District)
+                  </h3>
+                  {scrapeRuns.some((r) => r.status === 'running') && (
+                    <span className="inline-flex items-center gap-2 text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      Scraping in progress... {scrapeElapsed}s
+                    </span>
+                  )}
+                </div>
                 {latestScrapeRuns.length === 0 ? (
                   <p className="text-sm text-slate-500">No scrape runs recorded yet.</p>
                 ) : (
@@ -614,6 +862,61 @@ export default function AdminOverviewPage() {
                 </div>
               </form>
 
+              {/* Analytics Charts */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                  <h3 className="text-sm font-semibold text-slate-900">College Streams &amp; Management</h3>
+                  {[
+                    { label: 'Arts & Science', count: colleges.filter((c) => String(c.category || '').includes('Arts')).length, color: 'bg-emerald-600' },
+                    { label: 'Engineering', count: colleges.filter((c) => String(c.category || '').includes('Engineering')).length, color: 'bg-teal-600' },
+                    { label: 'Medical / Nursing / Pharma', count: colleges.filter((c) => /Medical|Nursing|Dental|Pharmacy/i.test(c.category || '')).length, color: 'bg-sky-600' },
+                    { label: 'Government / Aided', count: colleges.filter((c) => c.college_type === 'government' || c.college_type === 'aided').length, color: 'bg-amber-500' },
+                    { label: 'Girls / Women Colleges', count: colleges.filter((c) => String(c.category || '').includes('Girls')).length, color: 'bg-rose-500' },
+                  ].map((row) => {
+                    const pct = colleges.length ? Math.round((row.count / colleges.length) * 100) : 0;
+                    return (
+                      <div key={row.label} className="space-y-1 text-xs">
+                        <div className="flex justify-between">
+                          <span className="font-medium text-slate-700">{row.label}</span>
+                          <span className="font-mono text-slate-600">{row.count} ({pct}%)</span>
+                        </div>
+                        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div className={`h-full ${row.color}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                  <h3 className="text-sm font-semibold text-slate-900">Top Districts (Colleges + Businesses)</h3>
+                  {Array.from(
+                    [...colleges, ...businesses].reduce((acc, item) => {
+                      const d = item.district || 'Unknown';
+                      acc.set(d, (acc.get(d) || 0) + 1);
+                      return acc;
+                    }, new Map<string, number>())
+                  )
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 6)
+                    .map(([dist, cnt]) => {
+                      const total = colleges.length + businesses.length || 1;
+                      const pct = Math.round((cnt / total) * 100);
+                      return (
+                        <div key={dist} className="space-y-1 text-xs">
+                          <div className="flex justify-between">
+                            <span className="font-medium text-slate-700">{dist}</span>
+                            <span className="font-mono text-slate-600">{cnt} leads</span>
+                          </div>
+                          <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div className="h-full bg-[#064E3B]" style={{ width: `${Math.max(pct, 4)}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+
               <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
                 <h2 className="text-base font-semibold text-slate-900 mb-4">
                   All Users ({users.length})
@@ -657,6 +960,103 @@ export default function AdminOverviewPage() {
                   </div>
                 )}
               </div>
+            </div>
+          )}
+
+          {/* FAVORITES TAB */}
+          {tab === 'favorites' && (
+            <div className="space-y-8">
+              <section className="space-y-3">
+                <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                  <GraduationCap className="w-5 h-5 text-[#064E3B]" />
+                  Saved Colleges ({savedColleges.length})
+                </h2>
+                {savedColleges.length === 0 ? (
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 text-sm text-slate-500">
+                    No saved colleges yet. Click <strong>Save</strong> on any college card.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    {savedColleges.map((item, idx) => (
+                      <div
+                        key={item.id || idx}
+                        className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-3"
+                      >
+                        <div>
+                          <h3 className="font-semibold text-base text-slate-900">{item.name}</h3>
+                          <p className="text-xs text-slate-500 mt-1">{item.district}</p>
+                          {item.address && (
+                            <p className="text-xs text-slate-500 mt-1">{item.address}</p>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                          {item.phone ? (
+                            <a href={`tel:${item.phone}`} className="font-mono text-[#064E3B] font-medium">
+                              {item.phone}
+                            </a>
+                          ) : (
+                            <span className="text-slate-400">No phone</span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => toggleSaveLead(item, 'college')}
+                            className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 font-medium"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="space-y-3">
+                <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                  <Building2 className="w-5 h-5 text-[#064E3B]" />
+                  Saved Businesses ({savedBusinesses.length})
+                </h2>
+                {savedBusinesses.length === 0 ? (
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 text-sm text-slate-500">
+                    No saved businesses yet. Click <strong>Save</strong> on any business card.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    {savedBusinesses.map((item, idx) => (
+                      <div
+                        key={item.id || idx}
+                        className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-3"
+                      >
+                        <div>
+                          <h3 className="font-semibold text-base text-slate-900">{item.name}</h3>
+                          <p className="text-xs text-slate-500 mt-1">
+                            {item.category || 'Business'} · {item.district}
+                          </p>
+                          {item.address && (
+                            <p className="text-xs text-slate-500 mt-1">{item.address}</p>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                          {item.phone ? (
+                            <a href={`tel:${item.phone}`} className="font-mono text-[#064E3B] font-medium">
+                              {item.phone}
+                            </a>
+                          ) : (
+                            <span className="text-slate-400">No phone</span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => toggleSaveLead(item, 'business')}
+                            className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 font-medium"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
             </div>
           )}
 
@@ -741,6 +1141,13 @@ export default function AdminOverviewPage() {
                       Showing <strong className="text-slate-900">{filteredList.length}</strong> of{' '}
                       {activeList.length}
                     </span>
+                    <button
+                      type="button"
+                      onClick={exportFilteredCSV}
+                      className="text-xs px-2.5 py-1 rounded-lg bg-[#064E3B] hover:bg-emerald-800 text-white font-medium"
+                    >
+                      Export CSV
+                    </button>
                     <button
                       type="button"
                       onClick={resetFilters}
@@ -882,6 +1289,22 @@ export default function AdminOverviewPage() {
                                   {new Date(item.last_seen_at).toLocaleDateString()}
                                 </span>
                               )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  toggleSaveLead(item, tab === 'colleges' ? 'college' : 'business')
+                                }
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-semibold border transition ${
+                                  isLeadSaved(item, tab === 'colleges' ? 'college' : 'business')
+                                    ? 'bg-[#064E3B] text-white border-[#064E3B]'
+                                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                                }`}
+                              >
+                                <Bookmark className="w-3 h-3" />
+                                {isLeadSaved(item, tab === 'colleges' ? 'college' : 'business')
+                                  ? 'Saved'
+                                  : 'Save'}
+                              </button>
                             </div>
                           </div>
                         </div>
@@ -908,7 +1331,7 @@ export default function AdminOverviewPage() {
       </div>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 px-1 py-1.5 shadow-lg">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-6 px-1 py-1.5 shadow-lg">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;

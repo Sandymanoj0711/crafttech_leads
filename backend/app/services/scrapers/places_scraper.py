@@ -19,19 +19,24 @@ FIELD_MASK = (
 
 
 def _fetch_from_serper(district: str, query_type: str) -> list[dict]:
-    """Fetch colleges or local businesses from Serper.dev Places API across multiple queries/pages."""
+    """Fetch colleges or local businesses from Serper.dev Places API across all streams/categories."""
     queries = (
         [
-            f"colleges in {district}, Tamil Nadu",
-            f"engineering arts science colleges in {district}, Tamil Nadu",
-            f"polytechnic nursing management colleges in {district}, Tamil Nadu",
+            f"arts and science colleges in {district}, Tamil Nadu",
+            f"government arts and science colleges in {district}, Tamil Nadu",
+            f"women colleges in {district}, Tamil Nadu",
+            f"engineering colleges in {district}, Tamil Nadu",
+            f"medical dental nursing pharmacy colleges in {district}, Tamil Nadu",
+            f"polytechnic law education agriculture colleges in {district}, Tamil Nadu",
+            f"management business school research institutes in {district}, Tamil Nadu",
         ]
         if query_type == "college"
         else [
-            f"local businesses in {district}, Tamil Nadu",
-            f"shops and showrooms in {district}, Tamil Nadu",
-            f"clinics hospitals salons in {district}, Tamil Nadu",
-            f"restaurants hotels textiles in {district}, Tamil Nadu",
+            f"IT software digital marketing companies in {district}, Tamil Nadu",
+            f"manufacturing automobile textile companies in {district}, Tamil Nadu",
+            f"hospitals clinics pharmacies in {district}, Tamil Nadu",
+            f"hotels restaurants real estate construction in {district}, Tamil Nadu",
+            f"retail shops training centres financial services in {district}, Tamil Nadu",
         ]
     )
     headers = {
