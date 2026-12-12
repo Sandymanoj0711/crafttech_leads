@@ -48,6 +48,7 @@ export default function AdminOverviewPage() {
   const [loading, setLoading] = useState(true);
   const [scrapingBusy, setScrapingBusy] = useState(false);
   const [scrapeElapsed, setScrapeElapsed] = useState(0);
+  const [safeCooldown, setSafeCooldown] = useState(0);
   const [tnProgress, setTnProgress] = useState<any>(null);
   const [scrapeQueue, setScrapeQueue] = useState<{ id: string; district: string; target: 'all' | 'college' | 'business' }[]>([]);
   const [savedColleges, setSavedColleges] = useState<any[]>([]);
@@ -204,9 +205,17 @@ export default function AdminOverviewPage() {
     };
   }, [scrapeRuns, tnProgress?.status, tnProgress?.started_at]);
 
+  // Safe scrape cooldown countdown (1s tick)
+  useEffect(() => {
+    if (safeCooldown <= 0) return;
+    const t = setInterval(() => setSafeCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(t);
+  }, [safeCooldown]);
+
   const startDistrictScrapeNow = async (dist: string, target: 'all' | 'college' | 'business') => {
     setStatusMsg(`Starting ${target} scrape for ${dist}...`);
     setScrapingBusy(true);
+    setSafeCooldown(60);
     try {
       const res = await apiFetch<{ message: string }>(
         `/admin/scraping/${encodeURIComponent(dist)}/run?target=${target}`,
@@ -857,8 +866,8 @@ export default function AdminOverviewPage() {
                   <div className="font-semibold text-[#064E3B] text-sm">✓ What to Do (Safe Usage)</div>
                   <ul className="list-disc pl-4 space-y-1 text-emerald-900">
                     <li>Let the <strong>12:00 AM IST Auto Scrape</strong> update all 38 districts daily.</li>
-                    <li>Use <strong>Manual District Scrape</strong> only for one specific district at a time.</li>
-                    <li>If a scrape is running, new clicks are safely added to the <strong>Queue</strong>.</li>
+                    <li>Wait for the <strong>60-second Safe Cooldown</strong> (green <em>✓ Safe to Scrape</em> badge) between manual scrapes.</li>
+                    <li>Use <strong>Manual District Scrape</strong> only for one specific district at a time (wait 3–5 min before repeating the same district).</li>
                     <li>Click <strong>Refresh Data</strong> once after a scrape completes to view new leads.</li>
                   </ul>
                 </div>
@@ -1046,6 +1055,18 @@ export default function AdminOverviewPage() {
                 </div>
               )}
 
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                {safeCooldown > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                    ⏳ Safe Cooldown: wait {safeCooldown}s before next scrape (protects server &amp; database)
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    ✓ Safe to Scrape
+                  </span>
+                )}
+              </div>
+
               <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5">
                 <input
                   type="text"
@@ -1057,27 +1078,27 @@ export default function AdminOverviewPage() {
                 />
                 <button
                   type="button"
-                  disabled={scrapingBusy}
+                  disabled={scrapingBusy || safeCooldown > 0}
                   onClick={() => handleRunScrape('college')}
-                  className="w-full sm:w-auto px-4 py-2.5 bg-[#064E3B] text-white rounded-xl text-sm font-medium hover:bg-emerald-800 disabled:opacity-60"
+                  className="w-full sm:w-auto px-4 py-2.5 bg-[#064E3B] text-white rounded-xl text-sm font-medium hover:bg-emerald-800 disabled:opacity-50"
                 >
-                  {scrapingBusy ? 'Working...' : 'Scrape Colleges Only'}
+                  {scrapingBusy ? 'Working...' : safeCooldown > 0 ? `Wait ${safeCooldown}s` : 'Scrape Colleges Only'}
                 </button>
                 <button
                   type="button"
-                  disabled={scrapingBusy}
+                  disabled={scrapingBusy || safeCooldown > 0}
                   onClick={() => handleRunScrape('business')}
-                  className="w-full sm:w-auto px-4 py-2.5 bg-teal-700 text-white rounded-xl text-sm font-medium hover:bg-teal-600 disabled:opacity-60"
+                  className="w-full sm:w-auto px-4 py-2.5 bg-teal-700 text-white rounded-xl text-sm font-medium hover:bg-teal-600 disabled:opacity-50"
                 >
-                  {scrapingBusy ? 'Working...' : 'Scrape Businesses Only'}
+                  {scrapingBusy ? 'Working...' : safeCooldown > 0 ? `Wait ${safeCooldown}s` : 'Scrape Businesses Only'}
                 </button>
                 <button
                   type="button"
-                  disabled={scrapingBusy}
+                  disabled={scrapingBusy || safeCooldown > 0}
                   onClick={() => handleRunScrape('all')}
-                  className="w-full sm:w-auto px-4 py-2.5 bg-[#10B981] text-[#022C22] rounded-xl text-sm font-semibold hover:bg-emerald-400 disabled:opacity-60"
+                  className="w-full sm:w-auto px-4 py-2.5 bg-[#10B981] text-[#022C22] rounded-xl text-sm font-semibold hover:bg-emerald-400 disabled:opacity-50"
                 >
-                  {scrapingBusy ? 'Working...' : 'Scrape Both'}
+                  {scrapingBusy ? 'Working...' : safeCooldown > 0 ? `Wait ${safeCooldown}s` : 'Scrape Both'}
                 </button>
                 {(scrapeRuns.some((r) => r.status === 'running') || tnProgress?.status === 'running') && (
                   <button
