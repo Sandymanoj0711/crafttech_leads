@@ -116,9 +116,15 @@ def list_businesses(
                 "has_website": b.has_website,
                 "rating": b.rating,
                 "review_count": b.review_count,
-                "is_new": b.first_seen_at.replace(tzinfo=timezone.utc) >= cutoff
-                if b.first_seen_at.tzinfo is None
-                else b.first_seen_at >= cutoff,
+                "first_seen_at": b.first_seen_at,
+                "last_seen_at": b.last_seen_at,
+                "is_new": (
+                    (b.first_seen_at.replace(tzinfo=timezone.utc) >= cutoff)
+                    if b.first_seen_at.tzinfo is None
+                    else (b.first_seen_at >= cutoff)
+                )
+                if b.first_seen_at
+                else False,
             }
             for b in items
         ],
