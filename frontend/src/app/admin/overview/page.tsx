@@ -81,7 +81,7 @@ export default function AdminOverviewPage() {
   const loadData = async (showFeedback = false) => {
     setLoading(true);
     try {
-      const pColleges = apiFetch<any>('/colleges?page_size=500')
+      const pColleges = apiFetch<any>('/colleges?page_size=10000')
         .then((c) => {
           const list = Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : [];
           if (list.length > 0) {
@@ -92,7 +92,7 @@ export default function AdminOverviewPage() {
         })
         .catch(() => colleges);
 
-      const pBusinesses = apiFetch<any>('/businesses?page_size=500')
+      const pBusinesses = apiFetch<any>('/businesses?page_size=10000')
         .then((b) => {
           const list = Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : [];
           if (list.length > 0) {

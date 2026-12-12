@@ -27,8 +27,8 @@ export default function DashboardPage() {
     } catch {}
 
     Promise.all([
-      apiFetch<any>('/colleges?page_size=500').catch(() => null),
-      apiFetch<any>('/businesses?page_size=500').catch(() => null),
+      apiFetch<any>('/colleges?page_size=10000').catch(() => null),
+      apiFetch<any>('/businesses?page_size=10000').catch(() => null),
     ]).then(([c, b]) => {
       const cList = Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : [];
       const bList = Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : [];
