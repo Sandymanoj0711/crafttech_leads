@@ -14,7 +14,7 @@ router = APIRouter(tags=["scraping"])
 
 @router.get("/admin/scraping")
 def list_scrape_runs(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    stale_cutoff = datetime.now(timezone.utc) - timedelta(minutes=3)
+    stale_cutoff = datetime.now(timezone.utc) - timedelta(minutes=15)
     stale_runs = (
         db.query(ScrapeRun)
         .filter(ScrapeRun.status == "running", ScrapeRun.started_at < stale_cutoff)

@@ -378,6 +378,14 @@ export default function AdminOverviewPage() {
 
   const activeList = tab === 'colleges' ? colleges : businesses;
 
+  const districtCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    activeList.forEach((item) => {
+      if (item.district) map.set(item.district, (map.get(item.district) || 0) + 1);
+    });
+    return map;
+  }, [activeList]);
+
   const districtOptions = useMemo(() => {
     const set = new Set<string>(ALL_38_TN_DISTRICTS);
     activeList.forEach((item) => {
@@ -386,14 +394,39 @@ export default function AdminOverviewPage() {
     return Array.from(set).sort();
   }, [activeList]);
 
-  const categoryOptions = useMemo(() => {
-    const set = new Set<string>();
-    activeList.forEach((item) => {
+  const districtScopedList = useMemo(
+    () =>
+      districtFilter === 'all'
+        ? activeList
+        : activeList.filter((item) => item.district === districtFilter),
+    [activeList, districtFilter]
+  );
+
+  const categoryCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    districtScopedList.forEach((item) => {
       const cat = item.category || item.college_type || item.business_size;
-      if (cat) set.add(cat);
+      if (cat) map.set(cat, (map.get(cat) || 0) + 1);
     });
-    return Array.from(set).sort();
-  }, [activeList]);
+    return map;
+  }, [districtScopedList]);
+
+  const categoryOptions = useMemo(() => {
+    return Array.from(categoryCounts.keys()).sort();
+  }, [categoryCounts]);
+
+  const websiteCounts = useMemo(() => {
+    const base =
+      categoryFilter === 'all'
+        ? districtScopedList
+        : districtScopedList.filter(
+            (item) => (item.category || item.college_type || item.business_size || '') === categoryFilter
+          );
+    const noWeb = base.filter((i) => !i.website).length;
+    const hasWeb = base.length - noWeb;
+    const hasPhone = base.filter((i) => !!i.phone).length;
+    return { all: base.length, noWeb, hasWeb, hasPhone };
+  }, [districtScopedList, categoryFilter]);
 
   const filteredList = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -864,13 +897,32 @@ export default function AdminOverviewPage() {
                 ) : (
                   <ul className="divide-y divide-slate-100 text-sm">
                     {latestScrapeRuns.map((run, idx) => (
-                      <li key={run.id || idx} className="py-2.5 flex flex-wrap justify-between gap-2">
-                        <span className="font-medium text-slate-900">{run.district}</span>
-                        <span className="text-xs font-mono text-slate-600">
-                          {run.status}
-                          {typeof run.new_count === 'number' &&
-                            ` (+${run.new_count} new, ${run.updated_count || 0} updated)`}
-                        </span>
+                      <li key={run.id || idx} className="py-2.5 space-y-1">
+                        <div className="flex flex-wrap justify-between items-center gap-2">
+                          <span className="font-medium text-slate-900">{run.district}</span>
+                          <div className="flex items-center gap-2 text-xs font-mono">
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-sans font-semibold border ${
+                                run.status === 'success'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : run.status === 'failed'
+                                  ? 'bg-red-50 text-red-700 border-red-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}
+                            >
+                              {run.status}
+                            </span>
+                            <span className="text-slate-600">
+                              {typeof run.new_count === 'number' &&
+                                `(+${run.new_count} new, ${run.updated_count || 0} updated)`}
+                            </span>
+                          </div>
+                        </div>
+                        {run.status === 'failed' && run.error && (
+                          <div className="text-xs text-red-600 bg-red-50 px-2.5 py-1 rounded-lg border border-red-100">
+                            Reason: {run.error}
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -1242,14 +1294,15 @@ export default function AdminOverviewPage() {
                     value={districtFilter}
                     onChange={(e) => {
                       setDistrictFilter(e.target.value);
+                      setCategoryFilter('all');
                       setVisibleCount(24);
                     }}
                     className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white"
                   >
-                    <option value="all">All Districts</option>
+                    <option value="all">All Districts ({activeList.length})</option>
                     {districtOptions.map((d) => (
                       <option key={d} value={d}>
-                        {d}
+                        {d} ({districtCounts.get(d) || 0})
                       </option>
                     ))}
                   </select>
@@ -1262,10 +1315,10 @@ export default function AdminOverviewPage() {
                     }}
                     className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white"
                   >
-                    <option value="all">All Categories</option>
+                    <option value="all">All Categories ({districtScopedList.length})</option>
                     {categoryOptions.map((c) => (
                       <option key={c} value={c}>
-                        {c}
+                        {c} ({categoryCounts.get(c) || 0})
                       </option>
                     ))}
                   </select>
@@ -1278,9 +1331,9 @@ export default function AdminOverviewPage() {
                     }}
                     className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white"
                   >
-                    <option value="all">All Websites</option>
-                    <option value="no_website">No Website Only</option>
-                    <option value="has_website">Has Website</option>
+                    <option value="all">All Websites ({websiteCounts.all})</option>
+                    <option value="no_website">No Website Only ({websiteCounts.noWeb})</option>
+                    <option value="has_website">Has Website ({websiteCounts.hasWeb})</option>
                   </select>
                 </div>
 
@@ -1292,7 +1345,7 @@ export default function AdminOverviewPage() {
                       onChange={(e) => setHasPhoneOnly(e.target.checked)}
                       className="rounded border-slate-300"
                     />
-                    Has Phone Number Only
+                    Has Phone Number Only ({websiteCounts.hasPhone})
                   </label>
                   <div className="flex items-center gap-3">
                     <span className="text-slate-600">
