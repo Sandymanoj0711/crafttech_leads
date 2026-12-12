@@ -57,21 +57,23 @@ app.include_router(scraping.router)
 
 @app.on_event("startup")
 def widen_text_columns():
-    """Ensure address, website, and name columns accept long text (5000+ chars)."""
+    """Ensure address, website, name, and category columns accept long text."""
     stmts = [
         "ALTER TABLE businesses ALTER COLUMN address TYPE TEXT",
         "ALTER TABLE businesses ALTER COLUMN website TYPE TEXT",
         "ALTER TABLE businesses ALTER COLUMN name TYPE TEXT",
+        "ALTER TABLE businesses ALTER COLUMN category TYPE TEXT",
         "ALTER TABLE colleges ALTER COLUMN address TYPE TEXT",
         "ALTER TABLE colleges ALTER COLUMN website TYPE TEXT",
         "ALTER TABLE colleges ALTER COLUMN name TYPE TEXT",
+        "ALTER TABLE colleges ALTER COLUMN category TYPE TEXT",
     ]
-    try:
-        with engine.begin() as conn:
-            for stmt in stmts:
+    for stmt in stmts:
+        try:
+            with engine.begin() as conn:
                 conn.execute(text(stmt))
-    except Exception:
-        pass
+        except Exception:
+            pass
 
 
 @app.api_route("/", methods=["GET", "HEAD"])
