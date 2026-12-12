@@ -30,14 +30,19 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
 
   let res: Response;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 20000);
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...options,
       headers,
       credentials: 'include',
+      signal: controller.signal,
     });
   } catch {
     throw new Error(toFriendlyError('Failed to fetch'));
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   if (!res.ok) {

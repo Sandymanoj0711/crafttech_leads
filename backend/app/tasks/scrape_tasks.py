@@ -343,70 +343,74 @@ def scrape_district(self, district: str, target: str = "all"):
                 loc = p.get("location") or {}
                 lat, lng = loc.get("latitude"), loc.get("longitude")
 
-                if kind == "college":
-                    cat_label, mgmt_type = _classify_college(name, p.get("types"))
-                    existing = db.query(College).filter(College.source_id == source_id).first()
-                    if existing:
-                        existing.last_seen_at = now
-                        existing.category = cat_label
-                        existing.college_type = mgmt_type
-                        if existing.phone != phone or existing.website != website:
-                            existing.phone = phone
-                            existing.website = website
-                            existing.last_changed_at = now
-                        updated_count += 1
-                    else:
-                        db.add(
-                            College(
-                                source_id=source_id,
-                                name=name,
-                                college_type=mgmt_type,
-                                category=cat_label,
-                                district=district,
-                                phone=phone,
-                                address=address,
-                                website=website,
-                                lat=lat,
-                                lng=lng,
-                                first_seen_at=now,
-                                last_seen_at=now,
-                                last_changed_at=now,
-                            )
-                        )
-                        new_count += 1
-                else:
-                    reviews = p.get("userRatingCount") or 0
-                    types = p.get("types") or ["Other"]
-                    category = str(types[0]).replace("_", " ").title()[:120]
-                    size = classify_business_size(reviews, category)
-                    existing = db.query(Business).filter(Business.source_id == source_id).first()
-                    if existing:
-                        existing.last_seen_at = now
-                        existing.review_count = reviews
-                        existing.size = size
-                        updated_count += 1
-                    else:
-                        db.add(
-                            Business(
-                                source_id=source_id,
-                                name=name,
-                                category=category,
-                                size=size,
-                                district=district,
-                                phone=phone,
-                                address=address,
-                                website=website,
-                                has_website=bool(website),
-                                rating=p.get("rating"),
-                                review_count=reviews,
-                                lat=lat,
-                                lng=lng,
-                                first_seen_at=now,
-                                last_seen_at=now,
-                                last_changed_at=now,
-                            )
-                        )
-                        new_count += 1
+                try:
+                    with db.begin_nested():
+                        if kind == "college":
+                            cat_label, mgmt_type = _classify_college(name, p.get("types"))
+                            existing = db.query(College).filter(College.source_id == source_id).first()
+                            if existing:
+                                existing.last_seen_at = now
+                                existing.category = cat_label
+                                existing.college_type = mgmt_type
+                                if existing.phone != phone or existing.website != website:
+                                    existing.phone = phone
+                                    existing.website = website
+                                    existing.last_changed_at = now
+                                updated_count += 1
+                            else:
+                                db.add(
+                                    College(
+                                        source_id=source_id,
+                                        name=name,
+                                        college_type=mgmt_type,
+                                        category=cat_label,
+                                        district=district,
+                                        phone=phone,
+                                        address=address,
+                                        website=website,
+                                        lat=lat,
+                                        lng=lng,
+                                        first_seen_at=now,
+                                        last_seen_at=now,
+                                        last_changed_at=now,
+                                    )
+                                )
+                                new_count += 1
+                        else:
+                            reviews = p.get("userRatingCount") or 0
+                            types = p.get("types") or ["Other"]
+                            category = str(types[0]).replace("_", " ").title()[:120]
+                            size = classify_business_size(reviews, category)
+                            existing = db.query(Business).filter(Business.source_id == source_id).first()
+                            if existing:
+                                existing.last_seen_at = now
+                                existing.review_count = reviews
+                                existing.size = size
+                                updated_count += 1
+                            else:
+                                db.add(
+                                    Business(
+                                        source_id=source_id,
+                                        name=name,
+                                        category=category,
+                                        size=size,
+                                        district=district,
+                                        phone=phone,
+                                        address=address,
+                                        website=website,
+                                        has_website=bool(website),
+                                        rating=p.get("rating"),
+                                        review_count=reviews,
+                                        lat=lat,
+                                        lng=lng,
+                                        first_seen_at=now,
+                                        last_seen_at=now,
+                                        last_changed_at=now,
+                                    )
+                                )
+                                new_count += 1
+                except Exception:
+                    continue
 
         run.status = "success"
         run.new_count = new_count

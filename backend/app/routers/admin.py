@@ -1,12 +1,16 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import require_admin
 from app.models.activity_log import ActivityLog
+from app.models.business import Business
+from app.models.college import College
 from app.models.download import Download
 from app.models.saved_lead import SavedLead
 from app.models.scrape_run import Alert, SystemSetting
@@ -15,6 +19,52 @@ from app.models.user import User
 from app.services.activity_service import log_activity
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+@router.get("/overview-stats")
+def admin_overview_stats(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """Fast SQL-aggregated dashboard stats using Asia/Kolkata (IST) for 'today'."""
+    ist = ZoneInfo("Asia/Kolkata")
+    now_ist = datetime.now(ist)
+    start_of_today_utc = now_ist.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+
+    total_colleges = db.query(func.count(College.id)).scalar() or 0
+    total_businesses = db.query(func.count(Business.id)).scalar() or 0
+    non_web_colleges = (
+        db.query(func.count(College.id))
+        .filter((College.website.is_(None)) | (College.website == ""))
+        .scalar()
+        or 0
+    )
+    non_web_businesses = (
+        db.query(func.count(Business.id))
+        .filter((Business.website.is_(None)) | (Business.website == ""))
+        .scalar()
+        or 0
+    )
+    new_colleges_today = (
+        db.query(func.count(College.id))
+        .filter(College.first_seen_at >= start_of_today_utc)
+        .scalar()
+        or 0
+    )
+    new_businesses_today = (
+        db.query(func.count(Business.id))
+        .filter(Business.first_seen_at >= start_of_today_utc)
+        .scalar()
+        or 0
+    )
+    return {
+        "timezone": "Asia/Kolkata",
+        "today_date": now_ist.strftime("%Y-%m-%d"),
+        "total_colleges": total_colleges,
+        "total_businesses": total_businesses,
+        "non_website_colleges": non_web_colleges,
+        "non_website_businesses": non_web_businesses,
+        "new_colleges_today": new_colleges_today,
+        "new_businesses_today": new_businesses_today,
+        "total_new_today": new_colleges_today + new_businesses_today,
+    }
 
 
 @router.get("/overview")

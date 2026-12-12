@@ -108,10 +108,10 @@ export default function AdminOverviewPage() {
   const loadData = async (showFeedback = false) => {
     setLoading(true);
     try {
-      // Load in small batches of 2 so Supabase Free Session Pooler never hits MaxClients
+      // Load in small batches of 2 with fast page_size=200 (server max) so it finishes in ~1s
       const [c, b] = await Promise.all([
-        apiFetch<any>('/colleges?page_size=10000').catch(() => null),
-        apiFetch<any>('/businesses?page_size=10000').catch(() => null),
+        apiFetch<any>('/colleges?page_size=200').catch(() => null),
+        apiFetch<any>('/businesses?page_size=200').catch(() => null),
       ]);
       const cList = c ? (Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : []) : colleges;
       const bList = b ? (Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : []) : businesses;

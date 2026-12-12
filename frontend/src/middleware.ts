@@ -6,12 +6,7 @@ export function middleware(request: NextRequest) {
   const token = request.cookies.get('craftleads_token')?.value;
   const role = request.cookies.get('craftleads_role')?.value;
 
-  const isPublic =
-    pathname === '/login' ||
-    pathname === '/manifest.json' ||
-    pathname.startsWith('/_next') ||
-    /\.(?:jpg|jpeg|png|gif|svg|ico|webp)$/i.test(pathname);
-  if (isPublic) {
+  if (pathname === '/login') {
     return NextResponse.next();
   }
 
@@ -27,5 +22,7 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+  matcher: [
+    '/((?!api|_next/static|_next/image|favicon\\.ico|manifest\\.json|.*\\.(?:jpg|jpeg|png|gif|svg|ico|webp)$).*)',
+  ],
 };
