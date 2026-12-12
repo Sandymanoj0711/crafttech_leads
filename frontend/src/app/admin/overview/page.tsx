@@ -596,13 +596,13 @@ export default function AdminOverviewPage() {
                 <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                   <h3 className="text-sm font-semibold text-slate-900">Top Districts (Colleges + Businesses)</h3>
                   {Array.from(
-                    [...colleges, ...businesses].reduce((acc, item) => {
+                    [...colleges, ...businesses].reduce<Map<string, number>>((acc, item) => {
                       const d = item.district || 'Unknown';
                       acc.set(d, (acc.get(d) || 0) + 1);
                       return acc;
                     }, new Map<string, number>())
                   )
-                    .sort((a, b) => b[1] - a[1])
+                    .sort((a, b) => Number(b[1]) - Number(a[1]))
                     .slice(0, 6)
                     .map(([dist, cnt]) => {
                       const total = colleges.length + businesses.length || 1;
@@ -891,13 +891,13 @@ export default function AdminOverviewPage() {
                 <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                   <h3 className="text-sm font-semibold text-slate-900">Top Districts (Colleges + Businesses)</h3>
                   {Array.from(
-                    [...colleges, ...businesses].reduce((acc, item) => {
+                    [...colleges, ...businesses].reduce<Map<string, number>>((acc, item) => {
                       const d = item.district || 'Unknown';
                       acc.set(d, (acc.get(d) || 0) + 1);
                       return acc;
                     }, new Map<string, number>())
                   )
-                    .sort((a, b) => b[1] - a[1])
+                    .sort((a, b) => Number(b[1]) - Number(a[1]))
                     .slice(0, 6)
                     .map(([dist, cnt]) => {
                       const total = colleges.length + businesses.length || 1;
