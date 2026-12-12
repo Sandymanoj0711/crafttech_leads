@@ -49,6 +49,7 @@ export default function AdminOverviewPage() {
   const [scrapingBusy, setScrapingBusy] = useState(false);
   const [scrapeElapsed, setScrapeElapsed] = useState(0);
   const [tnProgress, setTnProgress] = useState<any>(null);
+  const [scrapeQueue, setScrapeQueue] = useState<{ id: string; district: string; target: 'all' | 'college' | 'business' }[]>([]);
   const [savedColleges, setSavedColleges] = useState<any[]>([]);
   const [savedBusinesses, setSavedBusinesses] = useState<any[]>([]);
   const [teamFavourites, setTeamFavourites] = useState<any[]>([]);
@@ -209,23 +210,61 @@ export default function AdminOverviewPage() {
     };
   }, [scrapeRuns, tnProgress?.status, tnProgress?.started_at]);
 
-  const handleRunScrape = async (target: 'all' | 'college' | 'business' = 'all') => {
-    setStatusMsg(`Starting ${target} scrape for ${district}...`);
+  const startDistrictScrapeNow = async (dist: string, target: 'all' | 'college' | 'business') => {
+    setStatusMsg(`Starting ${target} scrape for ${dist}...`);
     setScrapingBusy(true);
     try {
       const res = await apiFetch<{ message: string }>(
-        `/admin/scraping/${encodeURIComponent(district)}/run?target=${target}`,
+        `/admin/scraping/${encodeURIComponent(dist)}/run?target=${target}`,
         { method: 'POST' }
       );
-      setStatusMsg(res.message || `Started live ${target} scrape for ${district}`);
+      setStatusMsg(res.message || `Started live ${target} scrape for ${dist}`);
       const s = await apiFetch<any>('/admin/scraping').catch(() => []);
       setScrapeRuns(Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : []);
     } catch (err: any) {
-      setStatusMsg(err.message || 'Failed to queue scrape');
+      setStatusMsg(err.message || 'Failed to start scrape');
     } finally {
       setScrapingBusy(false);
     }
   };
+
+  const handleRunScrape = async (target: 'all' | 'college' | 'business' = 'all') => {
+    const anyRunning =
+      scrapeRuns.some((r) => r.status === 'running') || tnProgress?.status === 'running';
+    if (anyRunning) {
+      const item = { id: `${Date.now()}-${Math.random()}`, district: district.trim() || 'Chennai', target };
+      setScrapeQueue((prev) => [...prev, item]);
+      setStatusMsg(`Added ${item.district} (${target}) to scrape queue.`);
+      return;
+    }
+    await startDistrictScrapeNow(district.trim() || 'Chennai', target);
+  };
+
+  const handleCancelActiveScrape = async () => {
+    try {
+      const res = await apiFetch<{ message: string }>('/admin/scraping/cancel', { method: 'POST' });
+      setStatusMsg(res.message || 'Cancelled active scrape.');
+      const [s, p] = await Promise.all([
+        apiFetch<any>('/admin/scraping').catch(() => []),
+        apiFetch<any>('/admin/scraping/progress').catch(() => null),
+      ]);
+      setScrapeRuns(Array.isArray(s) ? s : Array.isArray(s?.items) ? s.items : []);
+      if (p) setTnProgress(p);
+    } catch (err: any) {
+      setStatusMsg(err.message || 'Failed to cancel scrape');
+    }
+  };
+
+  // Automatically start next queued scrape when nothing is running
+  useEffect(() => {
+    const anyRunning =
+      scrapeRuns.some((r) => r.status === 'running') || tnProgress?.status === 'running';
+    if (!anyRunning && scrapeQueue.length > 0 && !scrapingBusy) {
+      const [next, ...rest] = scrapeQueue;
+      setScrapeQueue(rest);
+      startDistrictScrapeNow(next.district, next.target);
+    }
+  }, [scrapeRuns, tnProgress?.status, scrapeQueue, scrapingBusy]);
 
   const handleRunAll38TN = async (target: 'all' | 'college' | 'business' = 'all') => {
     setStatusMsg('Starting full 38-district Tamil Nadu scrape in background...');
@@ -794,10 +833,21 @@ export default function AdminOverviewPage() {
           {tab === 'scraping' && (
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900">Run Live District Scrape</h2>
+                <h2 className="text-lg font-semibold text-slate-900">Manual District Scrape</h2>
                 <p className="text-sm text-slate-500 mt-0.5">
-                  Fetch real Tamil Nadu colleges and businesses separately or together. Original saved data is always preserved.
+                  Scrape any single district manually. Full 38-district Tamil Nadu scraping runs automatically once every day at <strong>12:00 AM IST</strong>.
                 </p>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-[#064E3B] flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <strong>Auto All-District Scrape:</strong> Daily at 12:00 AM IST (all 38 Tamil Nadu districts)
+                </span>
+                {tnProgress?.last_updated_at && (
+                  <span className="font-mono text-xs text-emerald-800">
+                    Last auto scrape: {new Date(tnProgress.last_updated_at).toLocaleString()} ({tnProgress.status || 'done'})
+                  </span>
+                )}
               </div>
               {/* Circular Progress & Live Timer */}
               {(tnProgress?.status === 'running' || tnProgress?.status === 'completed') && (
@@ -885,20 +935,52 @@ export default function AdminOverviewPage() {
                 >
                   {scrapingBusy ? 'Working...' : 'Scrape Both'}
                 </button>
-                <button
-                  type="button"
-                  disabled={scrapingBusy}
-                  onClick={() => handleRunAll38TN('all')}
-                  className="w-full sm:w-auto px-4 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-800 disabled:opacity-60"
-                >
-                  {scrapingBusy ? 'Working...' : 'Scrape All 38 TN Districts'}
-                </button>
+                {(scrapeRuns.some((r) => r.status === 'running') || tnProgress?.status === 'running') && (
+                  <button
+                    type="button"
+                    onClick={handleCancelActiveScrape}
+                    className="w-full sm:w-auto px-4 py-2.5 bg-red-600 text-white rounded-xl text-sm font-semibold hover:bg-red-700"
+                  >
+                    Cancel Active Scrape
+                  </button>
+                )}
               </div>
+
+              {scrapeQueue.length > 0 && (
+                <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold text-amber-900">
+                    <span>Queued Scrapes ({scrapeQueue.length})</span>
+                    <button
+                      type="button"
+                      onClick={() => setScrapeQueue([])}
+                      className="text-red-700 hover:underline"
+                    >
+                      Clear Queue
+                    </button>
+                  </div>
+                  <ul className="space-y-1.5 text-xs">
+                    {scrapeQueue.map((q) => (
+                      <li key={q.id} className="flex items-center justify-between bg-white px-3 py-1.5 rounded-lg border border-amber-100">
+                        <span className="font-medium text-slate-800">
+                          {q.district} <span className="text-slate-400">({q.target})</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setScrapeQueue((prev) => prev.filter((x) => x.id !== q.id))}
+                          className="text-red-600 hover:underline font-medium"
+                        >
+                          Cancel
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <div className="pt-4 border-t border-slate-100">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h3 className="text-sm font-semibold text-slate-900">
-                    Recent Scrape Runs (Latest per District)
+                    Full Scrape History ({scrapeRuns.length} runs preserved)
                   </h3>
                   {scrapeRuns.some((r) => r.status === 'running') && (
                     <span className="inline-flex items-center gap-2 text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
@@ -907,14 +989,21 @@ export default function AdminOverviewPage() {
                     </span>
                   )}
                 </div>
-                {latestScrapeRuns.length === 0 ? (
+                {scrapeRuns.length === 0 ? (
                   <p className="text-sm text-slate-500">No scrape runs recorded yet.</p>
                 ) : (
-                  <ul className="divide-y divide-slate-100 text-sm">
-                    {latestScrapeRuns.map((run, idx) => (
+                  <ul className="divide-y divide-slate-100 text-sm max-h-[420px] overflow-y-auto pr-1">
+                    {scrapeRuns.map((run, idx) => (
                       <li key={run.id || idx} className="py-2.5 space-y-1">
                         <div className="flex flex-wrap justify-between items-center gap-2">
-                          <span className="font-medium text-slate-900">{run.district}</span>
+                          <div>
+                            <span className="font-medium text-slate-900">{run.district}</span>
+                            {run.started_at && (
+                              <span className="ml-2 text-[11px] font-mono text-slate-400">
+                                {new Date(run.started_at).toLocaleString()}
+                              </span>
+                            )}
+                          </div>
                           <div className="flex items-center gap-2 text-xs font-mono">
                             <span
                               className={`px-2 py-0.5 rounded-full font-sans font-semibold border ${
@@ -929,7 +1018,7 @@ export default function AdminOverviewPage() {
                             </span>
                             <span className="text-slate-600">
                               {typeof run.new_count === 'number' &&
-                                `(+${run.new_count} new, ${run.updated_count || 0} updated)`}
+                                `Before: ${run.updated_count || 0} · +${run.new_count} new · After: ${(run.updated_count || 0) + run.new_count}`}
                             </span>
                           </div>
                         </div>

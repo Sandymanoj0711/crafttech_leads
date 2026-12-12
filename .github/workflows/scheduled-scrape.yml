@@ -1,13 +1,9 @@
-name: Scheduled Tamil Nadu Scrape (12 AM, 1 PM, 7 PM IST)
+name: Daily Tamil Nadu Scrape (12:00 AM IST)
 
 on:
   schedule:
-    # 12:00 AM IST = 18:30 UTC
+    # 12:00 AM IST = 18:30 UTC (once daily)
     - cron: '30 18 * * *'
-    # 1:00 PM IST = 07:30 UTC
-    - cron: '30 7 * * *'
-    # 7:00 PM IST = 13:30 UTC
-    - cron: '30 13 * * *'
   workflow_dispatch:
 
 jobs:

@@ -72,6 +72,26 @@ def get_scrape_progress(admin: User = Depends(require_admin), db: Session = Depe
     return cfg
 
 
+@router.post("/admin/scraping/cancel")
+def cancel_active_scrapes(
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    now = datetime.now(timezone.utc)
+    running_runs = db.query(ScrapeRun).filter(ScrapeRun.status == "running").all()
+    for r in running_runs:
+        r.status = "cancelled"
+        r.error = "Cancelled by admin"
+        r.finished_at = now
+    s = db.query(SystemSetting).filter(SystemSetting.id == 2).first()
+    if s and (s.config or {}).get("status") == "running":
+        s.config = {**(s.config or {}), "status": "cancelled", "phase": "Cancelled by admin", "last_updated_at": now.isoformat()}
+    db.commit()
+    log_activity(db, admin, "cancel_scrape", "scraping", None, {"cancelled": len(running_runs)}, request)
+    return {"message": f"Cancelled {len(running_runs)} active scrape(s)."}
+
+
 @router.post("/admin/scraping/all-tn/run")
 def admin_run_all_38_districts(
     background_tasks: BackgroundTasks,
