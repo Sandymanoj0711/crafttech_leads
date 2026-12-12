@@ -25,6 +25,17 @@ export default function DashboardPage() {
       setColleges(Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : []);
       setBusinesses(Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : []);
     });
+
+    // Auto-logout immediately if admin blocks this user while logged in
+    const checkSession = () => {
+      apiFetch('/auth/me').catch(() => {});
+    };
+    const interval = setInterval(checkSession, 15000);
+    window.addEventListener('focus', checkSession);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', checkSession);
+    };
   }, []);
 
   const handleLogout = async () => {

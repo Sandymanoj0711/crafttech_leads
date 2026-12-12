@@ -25,6 +25,16 @@ import { apiFetch } from '@/lib/api';
 type Tab = 'overview' | 'colleges' | 'businesses' | 'favorites' | 'scraping' | 'users';
 type WebsiteFilter = 'all' | 'no_website' | 'has_website';
 
+const ALL_38_TN_DISTRICTS = [
+  'Ariyalur', 'Chengalpattu', 'Chennai', 'Coimbatore', 'Cuddalore', 'Dharmapuri',
+  'Dindigul', 'Erode', 'Kallakurichi', 'Kancheepuram', 'Kanyakumari', 'Karur',
+  'Krishnagiri', 'Madurai', 'Mayiladuthurai', 'Nagapattinam', 'Namakkal', 'Nilgiris',
+  'Perambalur', 'Pudukkottai', 'Ramanathapuram', 'Ranipet', 'Salem', 'Sivaganga',
+  'Tenkasi', 'Thanjavur', 'Theni', 'Thoothukudi', 'Tiruchirappalli', 'Tirunelveli',
+  'Tirupathur', 'Tiruppur', 'Tiruvallur', 'Tiruvannamalai', 'Tiruvarur', 'Vellore',
+  'Viluppuram', 'Virudhunagar',
+];
+
 export default function AdminOverviewPage() {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('overview');
@@ -40,6 +50,8 @@ export default function AdminOverviewPage() {
   const [tnProgress, setTnProgress] = useState<any>(null);
   const [savedColleges, setSavedColleges] = useState<any[]>([]);
   const [savedBusinesses, setSavedBusinesses] = useState<any[]>([]);
+  const [teamFavourites, setTeamFavourites] = useState<any[]>([]);
+  const [favUserFilter, setFavUserFilter] = useState('all');
 
   // Create user state
   const [newUserName, setNewUserName] = useState('');
@@ -110,7 +122,15 @@ export default function AdminOverviewPage() {
         })
         .catch(() => []);
 
-      const [cList, bList] = await Promise.all([pColleges, pBusinesses, pScraping, pProgress, pUsers]);
+      const pTeamFavs = apiFetch<any>('/saved/admin/all')
+        .then((f) => {
+          const list = Array.isArray(f) ? f : [];
+          setTeamFavourites(list);
+          return list;
+        })
+        .catch(() => []);
+
+      const [cList, bList] = await Promise.all([pColleges, pBusinesses, pScraping, pProgress, pUsers, pTeamFavs]);
       if (showFeedback) {
         setStatusMsg(`Refreshed: ${cList.length} colleges, ${bList.length} businesses.`);
       }
@@ -218,6 +238,45 @@ export default function AdminOverviewPage() {
     return [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');
   };
 
+  const exportFilteredExcel = () => {
+    const headers = ['Name', 'Category', 'District', 'Phone', 'Website', 'Address'];
+    const rowsHtml = filteredList
+      .map(
+        (item) =>
+          `<tr><td>${item.name || ''}</td><td>${item.category || item.college_type || ''}</td><td>${item.district || ''}</td><td>${item.phone || ''}</td><td>${item.website || ''}</td><td>${item.address || ''}</td></tr>`
+      )
+      .join('');
+    const html = `<table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody></table>`;
+    const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `craftleads_${tab}_${new Date().toISOString().slice(0, 10)}.xls`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportFilteredPDF = () => {
+    const win = window.open('', '_blank');
+    if (!win) return;
+    const rowsHtml = filteredList
+      .map(
+        (item) =>
+          `<tr><td>${item.name || ''}</td><td>${item.category || item.college_type || ''}</td><td>${item.district || ''}</td><td>${item.phone || ''}</td><td>${item.website || 'No Website'}</td></tr>`
+      )
+      .join('');
+    win.document.write(`
+      <html><head><title>CraftLeads ${tab} Report</title>
+      <style>body{font-family:Arial,sans-serif;padding:20px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left}th{background:#064E3B;color:#fff}</style>
+      </head><body>
+      <h2>CraftLeads — ${tab.toUpperCase()} (${filteredList.length} records)</h2>
+      <p>District: ${districtFilter} | Date: ${new Date().toLocaleString()}</p>
+      <table><thead><tr><th>Name</th><th>Category</th><th>District</th><th>Phone</th><th>Website</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+      <script>window.onload=function(){window.print()}</script></body></html>
+    `);
+    win.document.close();
+  };
+
   const exportFilteredCSV = () => {
     const headers = ['Name', 'Category', 'District', 'Phone', 'Website', 'Address'];
     const rows = filteredList.map((item) => [
@@ -285,6 +344,26 @@ export default function AdminOverviewPage() {
     }
   };
 
+  const handleToggleBlockUser = async (user: any) => {
+    const nextActive = !user.is_active;
+    try {
+      await apiFetch(`/admin/users/${user.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_active: nextActive }),
+      });
+      setUsers((prev) =>
+        prev.map((u) => (u.id === user.id ? { ...u, is_active: nextActive } : u))
+      );
+      setStatusMsg(
+        nextActive
+          ? `Unblocked "${user.name}" (${user.email}).`
+          : `Blocked "${user.name}" (${user.email}). They can no longer log in and will be logged out automatically.`
+      );
+    } catch (err: any) {
+      setStatusMsg(err.message || 'Failed to update user status');
+    }
+  };
+
   const handleLogout = async () => {
     try {
       await apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
@@ -300,7 +379,7 @@ export default function AdminOverviewPage() {
   const activeList = tab === 'colleges' ? colleges : businesses;
 
   const districtOptions = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>(ALL_38_TN_DISTRICTS);
     activeList.forEach((item) => {
       if (item.district) set.add(item.district);
     });
@@ -932,7 +1011,8 @@ export default function AdminOverviewPage() {
                           <th className="py-2.5 pr-4">Email / Username</th>
                           <th className="py-2.5 pr-4">Phone</th>
                           <th className="py-2.5 pr-4">Role</th>
-                          <th className="py-2.5">Status</th>
+                          <th className="py-2.5 pr-4">Status</th>
+                          <th className="py-2.5">Action</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -942,7 +1022,7 @@ export default function AdminOverviewPage() {
                             <td className="py-3 pr-4 text-slate-600">{u.email}</td>
                             <td className="py-3 pr-4 text-slate-600">{u.phone || '—'}</td>
                             <td className="py-3 pr-4 capitalize">{u.role}</td>
-                            <td className="py-3">
+                            <td className="py-3 pr-4">
                               <span
                                 className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${
                                   u.is_active
@@ -950,8 +1030,25 @@ export default function AdminOverviewPage() {
                                     : 'bg-red-50 text-red-700'
                                 }`}
                               >
-                                {u.is_active ? 'Active' : 'Inactive'}
+                                {u.is_active ? 'Active' : 'Blocked'}
                               </span>
+                            </td>
+                            <td className="py-3">
+                              {u.role !== 'admin' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleBlockUser(u)}
+                                  className={`text-xs px-3 py-1 rounded-lg font-semibold ${
+                                    u.is_active
+                                      ? 'bg-red-50 text-red-700 hover:bg-red-100'
+                                      : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                  }`}
+                                >
+                                  {u.is_active ? 'Block' : 'Unblock'}
+                                </button>
+                              ) : (
+                                <span className="text-xs text-slate-400">Admin</span>
+                              )}
                             </td>
                           </tr>
                         ))}
@@ -966,6 +1063,67 @@ export default function AdminOverviewPage() {
           {/* FAVORITES TAB */}
           {tab === 'favorites' && (
             <div className="space-y-8">
+              {/* Admin-only Team Favourites with User Name Filter */}
+              <section className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-900">
+                      Team Saved Favourites (Admin View)
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      See which user saved which college or business and filter by user name.
+                    </p>
+                  </div>
+                  <select
+                    aria-label="Filter favourites by user name"
+                    value={favUserFilter}
+                    onChange={(e) => setFavUserFilter(e.target.value)}
+                    className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white"
+                  >
+                    <option value="all">All Users ({teamFavourites.length})</option>
+                    {Array.from(new Set(teamFavourites.map((f) => f.user_name))).map((uname) => (
+                      <option key={uname} value={uname}>
+                        {uname}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {teamFavourites.length === 0 ? (
+                  <p className="text-sm text-slate-500">No team favourites saved in database yet.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                      <thead className="border-b border-slate-200 text-slate-500 text-xs uppercase">
+                        <tr>
+                          <th className="py-2 pr-4">Saved By</th>
+                          <th className="py-2 pr-4">Item Name</th>
+                          <th className="py-2 pr-4">Type</th>
+                          <th className="py-2 pr-4">District</th>
+                          <th className="py-2">Date</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {teamFavourites
+                          .filter((f) => favUserFilter === 'all' || f.user_name === favUserFilter)
+                          .map((f, idx) => (
+                            <tr key={f.id || idx}>
+                              <td className="py-2.5 pr-4 font-medium text-slate-900">
+                                {f.user_name} <span className="text-xs text-slate-400">({f.user_email})</span>
+                              </td>
+                              <td className="py-2.5 pr-4">{f.item_name}</td>
+                              <td className="py-2.5 pr-4 capitalize">{f.lead_type}</td>
+                              <td className="py-2.5 pr-4">{f.district}</td>
+                              <td className="py-2.5 text-xs font-mono text-slate-500">
+                                {f.created_at ? new Date(f.created_at).toLocaleDateString() : '—'}
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+
               <section className="space-y-3">
                 <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
                   <GraduationCap className="w-5 h-5 text-[#064E3B]" />
@@ -1143,10 +1301,24 @@ export default function AdminOverviewPage() {
                     </span>
                     <button
                       type="button"
+                      onClick={exportFilteredExcel}
+                      className="text-xs px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
+                    >
+                      Excel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={exportFilteredPDF}
+                      className="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-medium"
+                    >
+                      PDF
+                    </button>
+                    <button
+                      type="button"
                       onClick={exportFilteredCSV}
                       className="text-xs px-2.5 py-1 rounded-lg bg-[#064E3B] hover:bg-emerald-800 text-white font-medium"
                     >
-                      Export CSV
+                      CSV
                     </button>
                     <button
                       type="button"

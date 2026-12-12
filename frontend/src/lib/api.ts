@@ -19,6 +19,13 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   });
 
   if (!res.ok) {
+    if ((res.status === 401 || res.status === 403) && !path.startsWith('/auth/login') && typeof window !== 'undefined') {
+      localStorage.removeItem('craftleads_access_token');
+      sessionStorage.clear();
+      document.cookie = 'craftleads_token=; path=/; max-age=0';
+      document.cookie = 'craftleads_role=; path=/; max-age=0';
+      window.location.href = '/login';
+    }
     const err = await res.json().catch(() => ({ detail: 'Request failed' }));
     throw new Error(err.detail || 'Request failed');
   }

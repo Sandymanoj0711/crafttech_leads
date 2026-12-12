@@ -6,7 +6,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import get_current_user
+from app.deps import get_current_user, require_admin
+from app.models.business import Business
+from app.models.college import College
 from app.models.saved_lead import SavedLead
 from app.models.user import User
 from app.services.activity_service import log_activity
@@ -25,6 +27,40 @@ class SaveLeadRequest(BaseModel):
 class UpdateSavedLeadRequest(BaseModel):
     status: Optional[str] = None
     notes: Optional[str] = None
+
+
+@router.get("/admin/all")
+def get_all_saved_leads_for_admin(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(SavedLead, User)
+        .join(User, SavedLead.user_id == User.id)
+        .order_by(SavedLead.created_at.desc())
+        .all()
+    )
+    college_map = {c.id: c for c in db.query(College).all()}
+    business_map = {b.id: b for b in db.query(Business).all()}
+
+    out = []
+    for sl, u in rows:
+        item = college_map.get(sl.lead_id) if sl.lead_type == "college" else business_map.get(sl.lead_id)
+        out.append(
+            {
+                "id": sl.id,
+                "user_id": u.id,
+                "user_name": u.name,
+                "user_email": u.email,
+                "lead_type": sl.lead_type,
+                "lead_id": sl.lead_id,
+                "item_name": item.name if item else f"{sl.lead_type} #{sl.lead_id}",
+                "district": item.district if item else "—",
+                "phone": item.phone if item else None,
+                "created_at": sl.created_at,
+            }
+        )
+    return out
 
 
 @router.get("/mine")
