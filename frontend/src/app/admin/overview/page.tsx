@@ -115,13 +115,16 @@ export default function AdminOverviewPage() {
     setVisibleCount(24);
   };
 
-  const fetchAllPages = async (basePath: string) => {
+  const fetchAllPages = async (basePath: string, onProgress?: (items: any[]) => void) => {
     const all: any[] = [];
     for (let page = 1; page <= 50; page++) {
       try {
         const res = await apiFetch<any>(`${basePath}?page=${page}&page_size=100`);
         const items = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
         all.push(...items);
+        if (onProgress && all.length > 0) {
+          onProgress([...all]);
+        }
         if (items.length < 100 || (typeof res?.total === 'number' && all.length >= res.total)) {
           break;
         }
@@ -135,10 +138,10 @@ export default function AdminOverviewPage() {
   const loadData = async (showFeedback = false) => {
     setLoading(true);
     try {
-      // Fetch all pages of 200 so both phone and laptop get 100% of leads without timing out
+      // Progressive page loading: UI updates immediately after page 1 (~1s)
       const [cList, bList] = await Promise.all([
-        fetchAllPages('/colleges').catch(() => colleges),
-        fetchAllPages('/businesses').catch(() => businesses),
+        fetchAllPages('/colleges', (items) => setColleges(items)).catch(() => colleges),
+        fetchAllPages('/businesses', (items) => setBusinesses(items)).catch(() => businesses),
       ]);
       if (cList.length > 0) {
         setColleges(cList);
