@@ -299,12 +299,6 @@ def run_full_tn_scrape(target: str = "all"):
         db.close()
 
 
-@celery_app.task(
-    name="app.tasks.scrape_tasks.scrape_district",
-    bind=True,
-    max_retries=3,
-    default_retry_delay=60,
-)
 DISTRICT_ALIASES = {
     "kanchipuram": "Kancheepuram",
     "kancheepuram": "Kancheepuram",
@@ -316,6 +310,12 @@ DISTRICT_ALIASES = {
 }
 
 
+@celery_app.task(
+    name="app.tasks.scrape_tasks.scrape_district",
+    bind=True,
+    max_retries=3,
+    default_retry_delay=60,
+)
 def scrape_district(self, district: str, target: str = "all"):
     raw_d = district.strip()
     district = DISTRICT_ALIASES.get(raw_d.lower(), raw_d.title())
