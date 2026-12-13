@@ -118,10 +118,14 @@ export default function AdminOverviewPage() {
   const fetchAllPages = async (basePath: string) => {
     const all: any[] = [];
     for (let page = 1; page <= 50; page++) {
-      const res = await apiFetch<any>(`${basePath}?page=${page}&page_size=200`);
-      const items = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
-      all.push(...items);
-      if (items.length < 200 || (typeof res?.total === 'number' && all.length >= res.total)) {
+      try {
+        const res = await apiFetch<any>(`${basePath}?page=${page}&page_size=200`);
+        const items = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
+        all.push(...items);
+        if (items.length < 200 || (typeof res?.total === 'number' && all.length >= res.total)) {
+          break;
+        }
+      } catch {
         break;
       }
     }
@@ -874,7 +878,7 @@ export default function AdminOverviewPage() {
 
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-[#064E3B] flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  <strong>Auto All-District Scrape:</strong> Daily at 12:00 AM IST (all 38 Tamil Nadu districts)
+                  <strong>Auto All-District Scrape:</strong> Daily at 3:17 AM IST (all 38 Tamil Nadu districts)
                 </span>
                 {tnProgress?.last_updated_at && (
                   <span className="font-mono text-xs text-emerald-800">

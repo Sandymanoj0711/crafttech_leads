@@ -29,10 +29,14 @@ export default function DashboardPage() {
     const fetchAllPages = async (basePath: string) => {
       const all: any[] = [];
       for (let page = 1; page <= 50; page++) {
-        const res = await apiFetch<any>(`${basePath}?page=${page}&page_size=200`);
-        const items = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
-        all.push(...items);
-        if (items.length < 200 || (typeof res?.total === 'number' && all.length >= res.total)) {
+        try {
+          const res = await apiFetch<any>(`${basePath}?page=${page}&page_size=200`);
+          const items = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
+          all.push(...items);
+          if (items.length < 200 || (typeof res?.total === 'number' && all.length >= res.total)) {
+            break;
+          }
+        } catch {
           break;
         }
       }
