@@ -723,6 +723,20 @@ export default function AdminOverviewPage() {
             </div>
           </div>
 
+          {loading && (
+            <div className="flex items-center gap-3 p-4 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
+              <RefreshCw className="w-5 h-5 animate-spin text-amber-700 shrink-0" />
+              <div>
+                <p className="font-semibold">
+                  Fetching all live data from Supabase... Please wait (~10–20s).
+                </p>
+                <p className="text-xs text-amber-700 mt-0.5">
+                  Loaded so far: {colleges.length} colleges &amp; {businesses.length} businesses. You can start your work as soon as this finishes.
+                </p>
+              </div>
+            </div>
+          )}
+
           {statusMsg && (
             <div className="p-3.5 rounded-xl bg-[#ECFDF5] border border-emerald-200 text-sm text-[#064E3B] font-medium">
               {statusMsg}
