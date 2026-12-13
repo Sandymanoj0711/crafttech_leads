@@ -119,10 +119,10 @@ export default function AdminOverviewPage() {
     const all: any[] = [];
     for (let page = 1; page <= 50; page++) {
       try {
-        const res = await apiFetch<any>(`${basePath}?page=${page}&page_size=200`);
+        const res = await apiFetch<any>(`${basePath}?page=${page}&page_size=100`);
         const items = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
         all.push(...items);
-        if (items.length < 200 || (typeof res?.total === 'number' && all.length >= res.total)) {
+        if (items.length < 100 || (typeof res?.total === 'number' && all.length >= res.total)) {
           break;
         }
       } catch {
