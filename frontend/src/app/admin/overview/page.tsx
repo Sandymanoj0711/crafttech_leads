@@ -199,8 +199,8 @@ export default function AdminOverviewPage() {
     try {
       // Progressive page loading: UI updates immediately after page 1 (~1s)
       const [cList, bList] = await Promise.all([
-        fetchAllPages('/colleges', (items) => setColleges(items)).catch(() => colleges),
-        fetchAllPages('/businesses', (items) => setBusinesses(items)).catch(() => businesses),
+        fetchAllPages('/colleges', colleges.length === 0 ? (items) => setColleges(items) : undefined).catch(() => colleges),
+        fetchAllPages('/businesses', businesses.length === 0 ? (items) => setBusinesses(items) : undefined).catch(() => businesses),
       ]);
       if (cList.length > 0) {
         setColleges(cList);
