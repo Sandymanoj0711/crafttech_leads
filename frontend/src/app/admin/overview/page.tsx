@@ -122,7 +122,7 @@ export default function AdminOverviewPage() {
       let succeeded = false;
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
-          res = await apiFetch<any>(`${basePath}?page=${page}&page_size=100`);
+          res = await apiFetch<any>(`${basePath}?page=${page}&page_size=1000`);
           succeeded = true;
           break;
         } catch {
@@ -139,7 +139,7 @@ export default function AdminOverviewPage() {
       if (onProgress && all.length > 0) {
         onProgress([...all]);
       }
-      if (items.length < 100 || (typeof res?.total === 'number' && all.length >= res.total)) {
+      if (items.length < 1000 || (typeof res?.total === 'number' && all.length >= res.total)) {
         break;
       }
     }
