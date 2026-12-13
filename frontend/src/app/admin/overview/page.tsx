@@ -163,6 +163,24 @@ export default function AdminOverviewPage() {
   }, [loading]);
 
   const loadData = async (showFeedback = false) => {
+    if (!showFeedback) {
+      try {
+        const cachedC = localStorage.getItem('craftleads_cache_colleges');
+        const cachedB = localStorage.getItem('craftleads_cache_businesses');
+        if (cachedC && cachedB) {
+          const parsedC = JSON.parse(cachedC);
+          const parsedB = JSON.parse(cachedB);
+          if (Array.isArray(parsedC) && parsedC.length > 0 && Array.isArray(parsedB) && parsedB.length > 0) {
+            setColleges(parsedC);
+            setBusinesses(parsedB);
+            setLoading(false);
+            return;
+          }
+        }
+      } catch {
+        // Ignore invalid cache and proceed to fetch
+      }
+    }
     setLoading(true);
     try {
       // Progressive page loading: UI updates immediately after page 1 (~1s)
