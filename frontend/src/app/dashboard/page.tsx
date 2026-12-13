@@ -26,12 +26,23 @@ export default function DashboardPage() {
       if (cachedB) setBusinesses(JSON.parse(cachedB));
     } catch {}
 
+    const fetchAllPages = async (basePath: string) => {
+      const all: any[] = [];
+      for (let page = 1; page <= 50; page++) {
+        const res = await apiFetch<any>(`${basePath}?page=${page}&page_size=200`);
+        const items = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
+        all.push(...items);
+        if (items.length < 200 || (typeof res?.total === 'number' && all.length >= res.total)) {
+          break;
+        }
+      }
+      return all;
+    };
+
     Promise.all([
-      apiFetch<any>('/colleges?page_size=200').catch(() => null),
-      apiFetch<any>('/businesses?page_size=200').catch(() => null),
-    ]).then(([c, b]) => {
-      const cList = Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : [];
-      const bList = Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : [];
+      fetchAllPages('/colleges').catch(() => []),
+      fetchAllPages('/businesses').catch(() => []),
+    ]).then(([cList, bList]) => {
       if (cList.length > 0) {
         setColleges(cList);
         try { localStorage.setItem('craftleads_cache_colleges', JSON.stringify(cList)); } catch {}
