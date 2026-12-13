@@ -56,6 +56,7 @@ export default function AdminOverviewPage() {
   const [district, setDistrict] = useState('Chennai');
   const [statusMsg, setStatusMsg] = useState('');
   const [loading, setLoading] = useState(true);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [scrapingBusy, setScrapingBusy] = useState(false);
   const [scrapeElapsed, setScrapeElapsed] = useState(0);
   const [safeCooldown, setSafeCooldown] = useState(0);
@@ -92,7 +93,7 @@ export default function AdminOverviewPage() {
   const updateLeadMeta = (key: string, patch: { status?: string; note?: string }) => {
     setLeadMeta((prev) => {
       const next = { ...prev, [key]: { ...(prev[key] || {}), ...patch } };
-      try { localStorage.setItem('craftleads_lead_meta', JSON.stringify(next)); } catch {}
+      try { localStorage.setItem('craftleads_lead_meta', JSON.stringify(next)); } catch { }
       return next;
     });
   };
@@ -146,6 +147,17 @@ export default function AdminOverviewPage() {
     return all;
   };
 
+  useEffect(() => {
+    if (!loading) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const timer = setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [loading]);
+
   const loadData = async (showFeedback = false) => {
     setLoading(true);
     try {
@@ -156,11 +168,11 @@ export default function AdminOverviewPage() {
       ]);
       if (cList.length > 0) {
         setColleges(cList);
-        try { localStorage.setItem('craftleads_cache_colleges', JSON.stringify(cList)); } catch {}
+        try { localStorage.setItem('craftleads_cache_colleges', JSON.stringify(cList)); } catch { }
       }
       if (bList.length > 0) {
         setBusinesses(bList);
-        try { localStorage.setItem('craftleads_cache_businesses', JSON.stringify(bList)); } catch {}
+        try { localStorage.setItem('craftleads_cache_businesses', JSON.stringify(bList)); } catch { }
       }
 
       const [s, p] = await Promise.all([
@@ -203,7 +215,7 @@ export default function AdminOverviewPage() {
       if (sc) setSavedColleges(JSON.parse(sc));
       if (sb) setSavedBusinesses(JSON.parse(sb));
       if (lm) setLeadMeta(JSON.parse(lm));
-    } catch {}
+    } catch { }
     loadData();
   }, [router]);
 
@@ -460,7 +472,7 @@ export default function AdminOverviewPage() {
 
   const handleLogout = async () => {
     try {
-      await apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
+      await apiFetch('/auth/logout', { method: 'POST' }).catch(() => { });
     } finally {
       localStorage.removeItem('craftleads_access_token');
       sessionStorage.clear();
@@ -516,8 +528,8 @@ export default function AdminOverviewPage() {
       categoryFilter === 'all'
         ? districtScopedList
         : districtScopedList.filter(
-            (item) => (item.category || item.college_type || item.business_size || '') === categoryFilter
-          );
+          (item) => (item.category || item.college_type || item.business_size || '') === categoryFilter
+        );
     const noWeb = base.filter((i) => !i.website).length;
     const hasWeb = base.length - noWeb;
     const hasPhone = base.filter((i) => !!i.phone).length;
@@ -566,7 +578,7 @@ export default function AdminOverviewPage() {
         const next = exists
           ? prev.filter((x) => (x.id || x.source_id || x.name) !== key)
           : [item, ...prev];
-        try { localStorage.setItem('craftleads_saved_colleges', JSON.stringify(next)); } catch {}
+        try { localStorage.setItem('craftleads_saved_colleges', JSON.stringify(next)); } catch { }
         return next;
       });
     } else {
@@ -575,7 +587,7 @@ export default function AdminOverviewPage() {
         const next = exists
           ? prev.filter((x) => (x.id || x.source_id || x.name) !== key)
           : [item, ...prev];
-        try { localStorage.setItem('craftleads_saved_businesses', JSON.stringify(next)); } catch {}
+        try { localStorage.setItem('craftleads_saved_businesses', JSON.stringify(next)); } catch { }
         return next;
       });
     }
@@ -629,11 +641,10 @@ export default function AdminOverviewPage() {
                   setTab(item.id);
                   resetFilters();
                 }}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
-                  active
-                    ? 'bg-[#064E3B] text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${active
+                  ? 'bg-[#064E3B] text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
               >
                 <span className="flex items-center gap-3">
                   <Icon className="w-4 h-4" />
@@ -641,9 +652,8 @@ export default function AdminOverviewPage() {
                 </span>
                 {typeof item.count === 'number' && (
                   <span
-                    className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
-                      active ? 'bg-emerald-800 text-emerald-100' : 'bg-slate-100 text-slate-600'
-                    }`}
+                    className={`text-xs px-2 py-0.5 rounded-full font-semibold ${active ? 'bg-emerald-800 text-emerald-100' : 'bg-slate-100 text-slate-600'
+                      }`}
                   >
                     {item.count}
                   </span>
@@ -728,7 +738,7 @@ export default function AdminOverviewPage() {
               <RefreshCw className="w-5 h-5 animate-spin text-amber-700 shrink-0" />
               <div>
                 <p className="font-semibold">
-                  Fetching all live data from Supabase... Please wait (~10–20s).
+                  Fetching all live data from Supabase... Elapsed: {elapsedSeconds}s
                 </p>
                 <p className="text-xs text-amber-700 mt-0.5">
                   Loaded so far: {colleges.length} colleges &amp; {businesses.length} businesses. You can start your work as soon as this finishes.
@@ -873,13 +883,12 @@ export default function AdminOverviewPage() {
                         <span className="font-medium text-slate-900">{run.district}</span>
                         <span className="text-xs font-mono text-slate-600">
                           <span
-                            className={`px-2 py-0.5 rounded-full font-sans font-semibold mr-2 ${
-                              run.status === 'success'
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : run.status === 'failed'
+                            className={`px-2 py-0.5 rounded-full font-sans font-semibold mr-2 ${run.status === 'success'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : run.status === 'failed'
                                 ? 'bg-red-50 text-red-700'
                                 : 'bg-amber-50 text-amber-700'
-                            }`}
+                              }`}
                           >
                             {run.status}
                           </span>
@@ -1036,79 +1045,79 @@ export default function AdminOverviewPage() {
                 tnProgress?.status === 'completed' ||
                 scrapeRuns.some((r) => r.status === 'running') ||
                 scrapingBusy) && (
-                <div className="p-5 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex flex-col sm:flex-row items-center gap-6">
-                  {(() => {
-                    const activeSingleRun = scrapeRuns.find((r) => r.status === 'running');
-                    const isFullTN = tnProgress?.status === 'running';
-                    const isSingleRunning = !isFullTN && (!!activeSingleRun || scrapingBusy);
-                    const done = tnProgress?.districts_done || 0;
-                    const total = tnProgress?.districts_total || 38;
-                    const pct = isSingleRunning
-                      ? Math.min(95, Math.max(10, scrapeElapsed * 3))
-                      : tnProgress?.status === 'completed'
-                      ? 100
-                      : Math.min(99, Math.round((done / total) * 100));
-                    const radius = 52;
-                    const circ = 2 * Math.PI * radius;
-                    const offset = circ - (pct / 100) * circ;
-                    return (
-                      <>
-                        <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
-                          <svg className="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
-                            <circle cx="60" cy="60" r={radius} stroke="#E2E8F0" strokeWidth="10" fill="none" />
-                            <circle
-                              cx="60"
-                              cy="60"
-                              r={radius}
-                              stroke="#064E3B"
-                              strokeWidth="10"
-                              fill="none"
-                              strokeDasharray={circ}
-                              strokeDashoffset={offset}
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                            <span className="text-xl font-bold text-[#064E3B]">
-                              {isSingleRunning ? 'LIVE' : `${pct}%`}
-                            </span>
-                            <span className="text-[10px] font-mono text-slate-600">{formatHMS(scrapeElapsed)}</span>
+                  <div className="p-5 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex flex-col sm:flex-row items-center gap-6">
+                    {(() => {
+                      const activeSingleRun = scrapeRuns.find((r) => r.status === 'running');
+                      const isFullTN = tnProgress?.status === 'running';
+                      const isSingleRunning = !isFullTN && (!!activeSingleRun || scrapingBusy);
+                      const done = tnProgress?.districts_done || 0;
+                      const total = tnProgress?.districts_total || 38;
+                      const pct = isSingleRunning
+                        ? Math.min(95, Math.max(10, scrapeElapsed * 3))
+                        : tnProgress?.status === 'completed'
+                          ? 100
+                          : Math.min(99, Math.round((done / total) * 100));
+                      const radius = 52;
+                      const circ = 2 * Math.PI * radius;
+                      const offset = circ - (pct / 100) * circ;
+                      return (
+                        <>
+                          <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
+                            <svg className="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
+                              <circle cx="60" cy="60" r={radius} stroke="#E2E8F0" strokeWidth="10" fill="none" />
+                              <circle
+                                cx="60"
+                                cy="60"
+                                r={radius}
+                                stroke="#064E3B"
+                                strokeWidth="10"
+                                fill="none"
+                                strokeDasharray={circ}
+                                strokeDashoffset={offset}
+                                strokeLinecap="round"
+                              />
+                            </svg>
+                            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                              <span className="text-xl font-bold text-[#064E3B]">
+                                {isSingleRunning ? 'LIVE' : `${pct}%`}
+                              </span>
+                              <span className="text-[10px] font-mono text-slate-600">{formatHMS(scrapeElapsed)}</span>
+                            </div>
                           </div>
-                        </div>
-                        <div className="space-y-1.5 text-sm flex-1">
-                          <div className="font-semibold text-slate-900">
-                            {isSingleRunning
-                              ? `Scraping ${activeSingleRun?.district || district} in progress...`
-                              : tnProgress?.phase || 'Scraping in progress'}
+                          <div className="space-y-1.5 text-sm flex-1">
+                            <div className="font-semibold text-slate-900">
+                              {isSingleRunning
+                                ? `Scraping ${activeSingleRun?.district || district} in progress...`
+                                : tnProgress?.phase || 'Scraping in progress'}
+                            </div>
+                            <div className="text-xs text-slate-600">
+                              {isSingleRunning ? (
+                                <>
+                                  District: <strong>{activeSingleRun?.district || district}</strong> · Saving live leads to Supabase
+                                </>
+                              ) : (
+                                <>
+                                  District: <strong>{tnProgress?.current_district || '—'}</strong> ({done}/{total}) ·{' '}
+                                  Collected: <strong>{tnProgress?.records_collected || 0}</strong> ·{' '}
+                                  Speed: <strong>{tnProgress?.speed_rpm || 0} rec/min</strong>
+                                </>
+                              )}
+                            </div>
+                            <div className="text-xs font-mono text-slate-500">
+                              {isSingleRunning
+                                ? `Elapsed: ${formatHMS(scrapeElapsed)} · Auto-refreshing every 10s`
+                                : tnProgress?.status === 'completed'
+                                  ? 'Completed!'
+                                  : tnProgress?.eta_seconds
+                                    ? `Estimated remaining: ${formatHMS(tnProgress.eta_seconds)}`
+                                    : 'Estimating workload...'}
+                            </div>
                           </div>
-                          <div className="text-xs text-slate-600">
-                            {isSingleRunning ? (
-                              <>
-                                District: <strong>{activeSingleRun?.district || district}</strong> · Saving live leads to Supabase
-                              </>
-                            ) : (
-                              <>
-                                District: <strong>{tnProgress?.current_district || '—'}</strong> ({done}/{total}) ·{' '}
-                                Collected: <strong>{tnProgress?.records_collected || 0}</strong> ·{' '}
-                                Speed: <strong>{tnProgress?.speed_rpm || 0} rec/min</strong>
-                              </>
-                            )}
-                          </div>
-                          <div className="text-xs font-mono text-slate-500">
-                            {isSingleRunning
-                              ? `Elapsed: ${formatHMS(scrapeElapsed)} · Auto-refreshing every 10s`
-                              : tnProgress?.status === 'completed'
-                              ? 'Completed!'
-                              : tnProgress?.eta_seconds
-                              ? `Estimated remaining: ${formatHMS(tnProgress.eta_seconds)}`
-                              : 'Estimating workload...'}
-                          </div>
-                        </div>
-                      </>
-                    );
-                  })()}
-                </div>
-              )}
+                        </>
+                      );
+                    })()}
+                  </div>
+                )}
 
               <div className="flex items-center justify-between flex-wrap gap-2">
                 {safeCooldown > 0 ? (
@@ -1230,13 +1239,12 @@ export default function AdminOverviewPage() {
                           </div>
                           <div className="flex items-center gap-2 text-xs font-mono">
                             <span
-                              className={`px-2 py-0.5 rounded-full font-sans font-semibold border ${
-                                run.status === 'success'
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : run.status === 'failed'
+                              className={`px-2 py-0.5 rounded-full font-sans font-semibold border ${run.status === 'success'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : run.status === 'failed'
                                   ? 'bg-red-50 text-red-700 border-red-200'
                                   : 'bg-amber-50 text-amber-800 border-amber-200'
-                              }`}
+                                }`}
                             >
                               {run.status}
                             </span>
@@ -1404,11 +1412,10 @@ export default function AdminOverviewPage() {
                             <td className="py-3 pr-4 capitalize">{u.role}</td>
                             <td className="py-3 pr-4">
                               <span
-                                className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${
-                                  u.is_active
-                                    ? 'bg-emerald-50 text-emerald-700'
-                                    : 'bg-red-50 text-red-700'
-                                }`}
+                                className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${u.is_active
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : 'bg-red-50 text-red-700'
+                                  }`}
                               >
                                 {u.is_active ? 'Active' : 'Blocked'}
                               </span>
@@ -1418,11 +1425,10 @@ export default function AdminOverviewPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleToggleBlockUser(u)}
-                                  className={`text-xs px-3 py-1 rounded-lg font-semibold ${
-                                    u.is_active
-                                      ? 'bg-red-50 text-red-700 hover:bg-red-100'
-                                      : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                  }`}
+                                  className={`text-xs px-3 py-1 rounded-lg font-semibold ${u.is_active
+                                    ? 'bg-red-50 text-red-700 hover:bg-red-100'
+                                    : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                    }`}
                                 >
                                   {u.is_active ? 'Block' : 'Unblock'}
                                 </button>
@@ -1863,8 +1869,8 @@ export default function AdminOverviewPage() {
                                     item.latitude && item.longitude
                                       ? `https://www.google.com/maps/search/?api=1&query=${item.latitude},${item.longitude}`
                                       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                                          `${item.name || ''} ${item.address || item.district || 'Tamil Nadu'}`
-                                        )}`
+                                        `${item.name || ''} ${item.address || item.district || 'Tamil Nadu'}`
+                                      )}`
                                   }
                                   target="_blank"
                                   rel="noopener noreferrer"
@@ -1895,11 +1901,10 @@ export default function AdminOverviewPage() {
                                 onClick={() =>
                                   toggleSaveLead(item, tab === 'colleges' ? 'college' : 'business')
                                 }
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-semibold border transition ${
-                                  isLeadSaved(item, tab === 'colleges' ? 'college' : 'business')
-                                    ? 'bg-[#064E3B] text-white border-[#064E3B]'
-                                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                                }`}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-semibold border transition ${isLeadSaved(item, tab === 'colleges' ? 'college' : 'business')
+                                  ? 'bg-[#064E3B] text-white border-[#064E3B]'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                                  }`}
                               >
                                 <Bookmark className="w-3 h-3" />
                                 {isLeadSaved(item, tab === 'colleges' ? 'college' : 'business')
@@ -1973,9 +1978,8 @@ export default function AdminOverviewPage() {
                 setTab(item.id);
                 resetFilters();
               }}
-              className={`flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-medium ${
-                active ? 'text-[#064E3B] bg-[#ECFDF5]' : 'text-slate-500'
-              }`}
+              className={`flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-medium ${active ? 'text-[#064E3B] bg-[#ECFDF5]' : 'text-slate-500'
+                }`}
             >
               <Icon className="w-4 h-4 mb-0.5" />
               <span>{item.label}</span>
