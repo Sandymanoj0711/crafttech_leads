@@ -742,10 +742,21 @@ export default function AdminOverviewPage() {
               <RefreshCw className="w-5 h-5 animate-spin text-amber-700 shrink-0" />
               <div>
                 <p className="font-semibold">
-                  Fetching all live data from Supabase... Elapsed: {elapsedSeconds}s
-                  {totalExpected && colleges.length + businesses.length > 0 && elapsedSeconds > 2
-                    ? ` (Est. ~${Math.max(5, Math.round((elapsedSeconds / Math.max(1, colleges.length + businesses.length)) * Math.max(0, totalExpected * 2 - (colleges.length + businesses.length))))}s remaining)`
-                    : ' (Calculating exact time...)'}
+                  {(() => {
+                    const fmt = (s: number) => {
+                      const mins = Math.floor(s / 60);
+                      const secs = s % 60;
+                      return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+                    };
+                    const loaded = colleges.length + businesses.length;
+                    const eta =
+                      totalExpected && loaded > 0 && elapsedSeconds > 2
+                        ? Math.max(5, Math.round((elapsedSeconds / loaded) * Math.max(0, totalExpected * 2 - loaded)))
+                        : null;
+                    return `Fetching all live data from Supabase... Elapsed: ${fmt(elapsedSeconds)}${
+                      eta !== null ? ` (Est. ~${fmt(eta)} remaining)` : ' (Calculating exact time...)'
+                    }`;
+                  })()}
                 </p>
                 <p className="text-xs text-amber-700 mt-0.5">
                   Loaded so far: {colleges.length} colleges &amp; {businesses.length} businesses. You can start your work as soon as this finishes.
