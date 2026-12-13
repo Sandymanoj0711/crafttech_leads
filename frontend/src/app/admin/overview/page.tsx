@@ -57,6 +57,7 @@ export default function AdminOverviewPage() {
   const [statusMsg, setStatusMsg] = useState('');
   const [loading, setLoading] = useState(true);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [totalExpected, setTotalExpected] = useState<number | null>(null);
   const [scrapingBusy, setScrapingBusy] = useState(false);
   const [scrapeElapsed, setScrapeElapsed] = useState(0);
   const [safeCooldown, setSafeCooldown] = useState(0);
@@ -123,7 +124,7 @@ export default function AdminOverviewPage() {
       let succeeded = false;
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
-          res = await apiFetch<any>(`${basePath}?page=${page}&page_size=1000`);
+          res = await apiFetch<any>(`${basePath}?page=${page}&page_size=200`);
           succeeded = true;
           break;
         } catch {
@@ -136,11 +137,14 @@ export default function AdminOverviewPage() {
         break;
       }
       const items = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
+      if (typeof res?.total === 'number' && res.total > 0) {
+        setTotalExpected((prev) => (prev === null ? res.total : Math.max(prev, res.total)));
+      }
       all.push(...items);
       if (onProgress && all.length > 0) {
         onProgress([...all]);
       }
-      if (items.length < 1000 || (typeof res?.total === 'number' && all.length >= res.total)) {
+      if (items.length < 200 || (typeof res?.total === 'number' && all.length >= res.total)) {
         break;
       }
     }
@@ -738,7 +742,10 @@ export default function AdminOverviewPage() {
               <RefreshCw className="w-5 h-5 animate-spin text-amber-700 shrink-0" />
               <div>
                 <p className="font-semibold">
-                  Fetching all live data from Supabase... (Usually takes ~1–2 min | Elapsed: {elapsedSeconds}s)
+                  Fetching all live data from Supabase... Elapsed: {elapsedSeconds}s
+                  {totalExpected && colleges.length + businesses.length > 0 && elapsedSeconds > 2
+                    ? ` (Est. ~${Math.max(5, Math.round((elapsedSeconds / Math.max(1, colleges.length + businesses.length)) * Math.max(0, totalExpected * 2 - (colleges.length + businesses.length))))}s remaining)`
+                    : ' (Calculating exact time...)'}
                 </p>
                 <p className="text-xs text-amber-700 mt-0.5">
                   Loaded so far: {colleges.length} colleges &amp; {businesses.length} businesses. You can start your work as soon as this finishes.
