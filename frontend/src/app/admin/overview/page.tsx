@@ -738,7 +738,7 @@ export default function AdminOverviewPage() {
               <RefreshCw className="w-5 h-5 animate-spin text-amber-700 shrink-0" />
               <div>
                 <p className="font-semibold">
-                  Fetching all live data from Supabase... Elapsed: {elapsedSeconds}s
+                  Fetching all live data from Supabase... (Usually takes ~1–2 min | Elapsed: {elapsedSeconds}s)
                 </p>
                 <p className="text-xs text-amber-700 mt-0.5">
                   Loaded so far: {colleges.length} colleges &amp; {businesses.length} businesses. You can start your work as soon as this finishes.
