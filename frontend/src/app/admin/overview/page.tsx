@@ -174,6 +174,20 @@ export default function AdminOverviewPage() {
             setColleges(parsedC);
             setBusinesses(parsedB);
             setLoading(false);
+            // Silent background refresh without resetting visible 3000+ leads
+            Promise.all([
+              fetchAllPages('/colleges').catch(() => []),
+              fetchAllPages('/businesses').catch(() => []),
+            ]).then(([cList, bList]) => {
+              if (cList.length > 0) {
+                setColleges(cList);
+                try { localStorage.setItem('craftleads_cache_colleges', JSON.stringify(cList)); } catch { }
+              }
+              if (bList.length > 0) {
+                setBusinesses(bList);
+                try { localStorage.setItem('craftleads_cache_businesses', JSON.stringify(bList)); } catch { }
+              }
+            });
             return;
           }
         }
