@@ -115,21 +115,32 @@ export default function AdminOverviewPage() {
     setVisibleCount(24);
   };
 
+  const fetchAllPages = async (basePath: string) => {
+    const all: any[] = [];
+    for (let page = 1; page <= 50; page++) {
+      const res = await apiFetch<any>(`${basePath}?page=${page}&page_size=200`);
+      const items = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
+      all.push(...items);
+      if (items.length < 200 || (typeof res?.total === 'number' && all.length >= res.total)) {
+        break;
+      }
+    }
+    return all;
+  };
+
   const loadData = async (showFeedback = false) => {
     setLoading(true);
     try {
-      // Load in small batches of 2 with fast page_size=200 (server max) so it finishes in ~1s
-      const [c, b] = await Promise.all([
-        apiFetch<any>('/colleges?page_size=200').catch(() => null),
-        apiFetch<any>('/businesses?page_size=200').catch(() => null),
+      // Fetch all pages of 200 so both phone and laptop get 100% of leads without timing out
+      const [cList, bList] = await Promise.all([
+        fetchAllPages('/colleges').catch(() => colleges),
+        fetchAllPages('/businesses').catch(() => businesses),
       ]);
-      const cList = c ? (Array.isArray(c) ? c : Array.isArray(c?.items) ? c.items : []) : colleges;
-      const bList = b ? (Array.isArray(b) ? b : Array.isArray(b?.items) ? b.items : []) : businesses;
-      if (c && cList.length > 0) {
+      if (cList.length > 0) {
         setColleges(cList);
         try { localStorage.setItem('craftleads_cache_colleges', JSON.stringify(cList)); } catch {}
       }
-      if (b && bList.length > 0) {
+      if (bList.length > 0) {
         setBusinesses(bList);
         try { localStorage.setItem('craftleads_cache_businesses', JSON.stringify(bList)); } catch {}
       }
