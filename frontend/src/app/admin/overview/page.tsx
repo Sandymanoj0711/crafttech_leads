@@ -210,6 +210,7 @@ export default function AdminOverviewPage() {
         setBusinesses(bList);
         try { localStorage.setItem('craftleads_cache_businesses', JSON.stringify(bList)); } catch { }
       }
+      setLoading(false);
 
       const [s, p] = await Promise.all([
         apiFetch<any>('/admin/scraping').catch(() => null),
