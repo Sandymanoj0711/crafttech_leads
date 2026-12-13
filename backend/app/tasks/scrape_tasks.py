@@ -305,8 +305,20 @@ def run_full_tn_scrape(target: str = "all"):
     max_retries=3,
     default_retry_delay=60,
 )
+DISTRICT_ALIASES = {
+    "kanchipuram": "Kancheepuram",
+    "kancheepuram": "Kancheepuram",
+    "thirupattur": "Tirupattur",
+    "tirupathur": "Tirupattur",
+    "tirupattur": "Tirupattur",
+    "trichy": "Tiruchirappalli",
+    "ooty": "Nilgiris",
+}
+
+
 def scrape_district(self, district: str, target: str = "all"):
-    district = district.strip().title()
+    raw_d = district.strip()
+    district = DISTRICT_ALIASES.get(raw_d.lower(), raw_d.title())
     db = SessionLocal()
     run = ScrapeRun(district=district, source=f"serper:{target}", status="running")
     db.add(run)

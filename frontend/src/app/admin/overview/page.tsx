@@ -32,9 +32,19 @@ const ALL_38_TN_DISTRICTS = [
   'Krishnagiri', 'Madurai', 'Mayiladuthurai', 'Nagapattinam', 'Namakkal', 'Nilgiris',
   'Perambalur', 'Pudukkottai', 'Ramanathapuram', 'Ranipet', 'Salem', 'Sivaganga',
   'Tenkasi', 'Thanjavur', 'Theni', 'Thoothukudi', 'Tiruchirappalli', 'Tirunelveli',
-  'Tirupathur', 'Tiruppur', 'Tiruvallur', 'Tiruvannamalai', 'Tiruvarur', 'Vellore',
+  'Tirupattur', 'Tiruppur', 'Tiruvallur', 'Tiruvannamalai', 'Tiruvarur', 'Vellore',
   'Viluppuram', 'Virudhunagar',
 ];
+
+const normalizeDistrictName = (d?: string) => {
+  const s = (d || '').trim();
+  const low = s.toLowerCase();
+  if (low === 'kanchipuram' || low === 'kancheepuram') return 'Kancheepuram';
+  if (low === 'thirupattur' || low === 'tirupathur' || low === 'tirupattur') return 'Tirupattur';
+  if (low === 'trichy') return 'Tiruchirappalli';
+  if (low === 'ooty') return 'Nilgiris';
+  return s;
+};
 
 export default function AdminOverviewPage() {
   const router = useRouter();
@@ -436,7 +446,8 @@ export default function AdminOverviewPage() {
   const districtCounts = useMemo(() => {
     const map = new Map<string, number>();
     activeList.forEach((item) => {
-      if (item.district) map.set(item.district, (map.get(item.district) || 0) + 1);
+      const d = normalizeDistrictName(item.district);
+      if (d) map.set(d, (map.get(d) || 0) + 1);
     });
     return map;
   }, [activeList]);
@@ -444,7 +455,8 @@ export default function AdminOverviewPage() {
   const districtOptions = useMemo(() => {
     const set = new Set<string>(ALL_38_TN_DISTRICTS);
     activeList.forEach((item) => {
-      if (item.district) set.add(item.district);
+      const d = normalizeDistrictName(item.district);
+      if (d) set.add(d);
     });
     return Array.from(set).sort();
   }, [activeList]);
@@ -453,7 +465,7 @@ export default function AdminOverviewPage() {
     () =>
       districtFilter === 'all'
         ? activeList
-        : activeList.filter((item) => item.district === districtFilter),
+        : activeList.filter((item) => normalizeDistrictName(item.district) === districtFilter),
     [activeList, districtFilter]
   );
 
@@ -493,7 +505,7 @@ export default function AdminOverviewPage() {
       const cat = item.category || item.college_type || item.business_size || '';
       const meta = leadMeta[getLeadKey(item, kind)] || {};
       const statusVal = meta.status || 'Not Contacted';
-      if (districtFilter !== 'all' && item.district !== districtFilter) return false;
+      if (districtFilter !== 'all' && normalizeDistrictName(item.district) !== districtFilter) return false;
       if (categoryFilter !== 'all' && cat !== categoryFilter) return false;
       if (websiteFilter === 'no_website' && item.website) return false;
       if (websiteFilter === 'has_website' && !item.website) return false;
@@ -1068,14 +1080,18 @@ export default function AdminOverviewPage() {
               </div>
 
               <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5">
-                <input
-                  type="text"
-                  aria-label="District name"
+                <select
+                  aria-label="Select district to scrape"
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
-                  placeholder="District (e.g. Chennai, Coimbatore)"
-                  className="px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-[#064E3B]"
-                />
+                  className="px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-white w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-[#064E3B]"
+                >
+                  {ALL_38_TN_DISTRICTS.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   disabled={scrapingBusy || safeCooldown > 0}
