@@ -806,7 +806,19 @@ export default function AdminOverviewPage() {
           {/* OVERVIEW TAB */}
           {tab === 'overview' && (
             <div className="space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+                <div className="bg-emerald-50/60 p-5 rounded-2xl border border-emerald-200 shadow-sm">
+                  <div className="flex items-center justify-between text-emerald-900 text-sm font-medium">
+                    <span>Total Leads</span>
+                    <Sparkles className="w-5 h-5 text-[#064E3B]" />
+                  </div>
+                  <div className="text-3xl font-bold mt-2 text-[#064E3B]">
+                    {(colleges.length + businesses.length).toLocaleString()}
+                  </div>
+                  <div className="text-xs text-emerald-700 mt-1">
+                    {colleges.length.toLocaleString()} colleges + {businesses.length.toLocaleString()} businesses
+                  </div>
+                </div>
                 <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                   <div className="flex items-center justify-between text-slate-500 text-sm">
                     <span>Total Colleges</span>
