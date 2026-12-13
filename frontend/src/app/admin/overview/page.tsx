@@ -118,17 +118,28 @@ export default function AdminOverviewPage() {
   const fetchAllPages = async (basePath: string, onProgress?: (items: any[]) => void) => {
     const all: any[] = [];
     for (let page = 1; page <= 50; page++) {
-      try {
-        const res = await apiFetch<any>(`${basePath}?page=${page}&page_size=100`);
-        const items = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
-        all.push(...items);
-        if (onProgress && all.length > 0) {
-          onProgress([...all]);
-        }
-        if (items.length < 100 || (typeof res?.total === 'number' && all.length >= res.total)) {
+      let res: any = null;
+      let succeeded = false;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          res = await apiFetch<any>(`${basePath}?page=${page}&page_size=100`);
+          succeeded = true;
           break;
+        } catch {
+          if (attempt < 2) {
+            await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+          }
         }
-      } catch {
+      }
+      if (!succeeded || !res) {
+        break;
+      }
+      const items = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
+      all.push(...items);
+      if (onProgress && all.length > 0) {
+        onProgress([...all]);
+      }
+      if (items.length < 100 || (typeof res?.total === 'number' && all.length >= res.total)) {
         break;
       }
     }
