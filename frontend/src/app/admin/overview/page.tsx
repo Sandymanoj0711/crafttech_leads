@@ -1387,6 +1387,33 @@ export default function AdminOverviewPage() {
                 >
                   {scrapingBusy ? 'Working...' : safeCooldown > 0 ? `Wait ${safeCooldown}s` : 'Scrape Both'}
                 </button>
+                <button
+                  type="button"
+                  disabled={scrapingBusy || safeCooldown > 0}
+                  onClick={async () => {
+                    if (scrapingBusy || safeCooldown > 0) return;
+                    setScrapingBusy(true);
+                    setScrapeMessage('');
+                    try {
+                      const res = await fetch(`${API}/admin/scraping/region/${region}/run?target=all`, {
+                        method: 'POST',
+                        headers: { Authorization: `Bearer ${token}` },
+                      });
+                      const data = await res.json().catch(() => ({}));
+                      if (!res.ok) throw new Error(data.detail || 'Failed to start whole-region scrape');
+                      setSafeCooldown(60);
+                      setScrapeMessage(data.message || `Started whole-region scrape for ${REGION_META[region].label}.`);
+                      setTimeout(() => loadData(true), 2000);
+                    } catch (err: any) {
+                      setScrapeMessage(err?.message || 'Failed to start whole-region scrape');
+                    } finally {
+                      setScrapingBusy(false);
+                    }
+                  }}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-[#064E3B] text-white rounded-xl text-sm font-semibold hover:bg-emerald-900 disabled:opacity-50 border border-emerald-500/40"
+                >
+                  {scrapingBusy ? 'Working...' : safeCooldown > 0 ? `Wait ${safeCooldown}s` : `Scrape Whole ${REGION_META[region].label}`}
+                </button>
                 {(scrapeRuns.some((r) => r.status === 'running') || tnProgress?.status === 'running') && (
                   <button
                     type="button"
