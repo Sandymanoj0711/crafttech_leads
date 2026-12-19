@@ -103,10 +103,27 @@ export default function AdminOverviewPage() {
   const getLeadKey = (item: any, kind: 'college' | 'business') =>
     `${kind}:${item.id || item.source_id || item.name}`;
 
-  const updateLeadMeta = (key: string, patch: { status?: string; note?: string }) => {
+  const updateLeadMeta = (
+    key: string,
+    patch: { status?: string; note?: string },
+    item?: any,
+    kind?: 'college' | 'business'
+  ) => {
     setLeadMeta((prev) => {
-      const next = { ...prev, [key]: { ...(prev[key] || {}), ...patch } };
+      const merged = { ...(prev[key] || {}), ...patch };
+      const next = { ...prev, [key]: merged };
       try { localStorage.setItem('craftleads_lead_meta', JSON.stringify(next)); } catch { }
+      if (item?.id && kind) {
+        apiFetch('/saved', {
+          method: 'POST',
+          body: JSON.stringify({
+            lead_type: kind,
+            lead_id: item.id,
+            status: merged.status || 'Not Contacted',
+            notes: merged.note || null,
+          }),
+        }).catch(() => {});
+      }
       return next;
     });
   };
