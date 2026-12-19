@@ -43,8 +43,61 @@ const US_CITIES = [
   'Austin, TX', 'San Francisco, CA', 'Seattle, WA', 'Miami, FL',
   'Boston, MA', 'Dallas, TX', 'Atlanta, GA', 'Denver, CO',
 ];
+type RegionKey = 'tn' | 'us' | 'py' | 'kl' | 'kk' | 'an' | 'sg' | 'my' | 'lk' | 'ae' | 'in_metro';
+
+const PONDICHERRY_CITIES = ['Puducherry', 'Karaikal', 'Mahe', 'Yanam'];
+const KERALA_DISTRICTS = [
+  'Thiruvananthapuram', 'Kochi', 'Kozhikode', 'Thrissur', 'Kollam',
+  'Kannur', 'Alappuzha', 'Palakkad', 'Malappuram', 'Kottayam',
+  'Kasaragod', 'Pathanamthitta', 'Idukki', 'Wayanad',
+];
+const KANYAKUMARI_TOWNS = ['Kanyakumari', 'Nagercoil', 'Marthandam', 'Colachel', 'Kuzhithurai'];
+const ANDAMAN_CITIES = ['Port Blair', 'Havelock Island', 'Neil Island', 'Diglipur', 'Car Nicobar'];
+const SINGAPORE_AREAS = ['Singapore', 'Little India, Singapore', 'Jurong East, Singapore'];
+const MALAYSIA_CITIES = ['Kuala Lumpur', 'Penang', 'Johor Bahru', 'Ipoh', 'Klang', 'Seremban'];
+const SRILANKA_CITIES = ['Jaffna', 'Trincomalee', 'Batticaloa', 'Vavuniya', 'Mannar', 'Kilinochchi'];
+const UAE_CITIES = ['Dubai', 'Abu Dhabi', 'Sharjah'];
+const METRO_HUBS = ['Bengaluru', 'Mumbai'];
+
 const US_CITY_SET = new Set(US_CITIES.map((c) => c.toLowerCase()));
-const isUSLead = (item: any) => US_CITY_SET.has((item?.district || '').trim().toLowerCase());
+const PY_SET = new Set(PONDICHERRY_CITIES.map((c) => c.toLowerCase()));
+const KL_SET = new Set(KERALA_DISTRICTS.map((c) => c.toLowerCase()));
+const KK_SET = new Set(KANYAKUMARI_TOWNS.map((c) => c.toLowerCase()));
+const AN_SET = new Set(ANDAMAN_CITIES.map((c) => c.toLowerCase()));
+const SG_SET = new Set(SINGAPORE_AREAS.map((c) => c.toLowerCase()));
+const MY_SET = new Set(MALAYSIA_CITIES.map((c) => c.toLowerCase()));
+const LK_SET = new Set(SRILANKA_CITIES.map((c) => c.toLowerCase()));
+const AE_SET = new Set(UAE_CITIES.map((c) => c.toLowerCase()));
+const METRO_SET = new Set(METRO_HUBS.map((c) => c.toLowerCase()));
+
+const getLeadRegion = (item: any): RegionKey => {
+  const d = (item?.district || '').trim().toLowerCase();
+  if (US_CITY_SET.has(d)) return 'us';
+  if (SG_SET.has(d)) return 'sg';
+  if (MY_SET.has(d)) return 'my';
+  if (LK_SET.has(d)) return 'lk';
+  if (AE_SET.has(d)) return 'ae';
+  if (METRO_SET.has(d)) return 'in_metro';
+  if (PY_SET.has(d)) return 'py';
+  if (KL_SET.has(d)) return 'kl';
+  if (KK_SET.has(d)) return 'kk';
+  if (AN_SET.has(d)) return 'an';
+  return 'tn';
+};
+
+const REGION_META: Record<RegionKey, { label: string; crm: string; defaultDistrict: string; list: string[] }> = {
+  tn: { label: '🇮🇳 Tamil Nadu', crm: 'Tamil Nadu CRM', defaultDistrict: 'Chennai', list: ALL_38_TN_DISTRICTS },
+  us: { label: '🇺🇸 USA', crm: 'USA CRM', defaultDistrict: 'New York, NY', list: US_CITIES },
+  py: { label: '🏖️ Pondicherry', crm: 'Pondicherry CRM', defaultDistrict: 'Puducherry', list: PONDICHERRY_CITIES },
+  kl: { label: '🌴 Kerala', crm: 'Kerala CRM', defaultDistrict: 'Kochi', list: KERALA_DISTRICTS },
+  kk: { label: '🌊 Kanyakumari', crm: 'Kanyakumari CRM', defaultDistrict: 'Kanyakumari', list: KANYAKUMARI_TOWNS },
+  an: { label: '🏝️ Andaman', crm: 'Andaman & Nicobar CRM', defaultDistrict: 'Port Blair', list: ANDAMAN_CITIES },
+  sg: { label: '🇸🇬 Singapore', crm: 'Singapore CRM', defaultDistrict: 'Singapore', list: SINGAPORE_AREAS },
+  my: { label: '🇲🇾 Malaysia', crm: 'Malaysia CRM', defaultDistrict: 'Kuala Lumpur', list: MALAYSIA_CITIES },
+  lk: { label: '🇱🇰 Sri Lanka', crm: 'Sri Lanka CRM', defaultDistrict: 'Jaffna', list: SRILANKA_CITIES },
+  ae: { label: '🇦🇪 UAE', crm: 'UAE CRM', defaultDistrict: 'Dubai', list: UAE_CITIES },
+  in_metro: { label: '🏙️ BLR/MUM', crm: 'Bengaluru & Mumbai CRM', defaultDistrict: 'Bengaluru', list: METRO_HUBS },
+};
 
 const normalizeDistrictName = (d?: string) => {
   const s = (d || '').trim();
@@ -59,7 +112,7 @@ const normalizeDistrictName = (d?: string) => {
 export default function AdminOverviewPage() {
   const router = useRouter();
   const [darkMode, setDarkMode] = useState(false);
-  const [region, setRegion] = useState<'tn' | 'us'>('tn');
+  const [region, setRegion] = useState<RegionKey>('tn');
   const [tab, setTab] = useState<Tab>('overview');
   const [colleges, setColleges] = useState<any[]>([]);
   const [businesses, setBusinesses] = useState<any[]>([]);
@@ -549,11 +602,11 @@ export default function AdminOverviewPage() {
   };
 
   const regionColleges = useMemo(
-    () => colleges.filter((c) => (region === 'us' ? isUSLead(c) : !isUSLead(c))),
+    () => colleges.filter((c) => getLeadRegion(c) === region),
     [colleges, region]
   );
   const regionBusinesses = useMemo(
-    () => businesses.filter((b) => (region === 'us' ? isUSLead(b) : !isUSLead(b))),
+    () => businesses.filter((b) => getLeadRegion(b) === region),
     [businesses, region]
   );
 
@@ -569,7 +622,7 @@ export default function AdminOverviewPage() {
   }, [activeList]);
 
   const districtOptions = useMemo(() => {
-    const base = region === 'us' ? US_CITIES : ALL_38_TN_DISTRICTS;
+    const base = REGION_META[region].list;
     const set = new Set<string>(base);
     activeList.forEach((item) => {
       const d = normalizeDistrictName(item.district);
@@ -676,15 +729,15 @@ export default function AdminOverviewPage() {
   };
 
   const regionSavedColleges = useMemo(
-    () => savedColleges.filter((c) => (region === 'us' ? isUSLead(c) : !isUSLead(c))),
+    () => savedColleges.filter((c) => getLeadRegion(c) === region),
     [savedColleges, region]
   );
   const regionSavedBusinesses = useMemo(
-    () => savedBusinesses.filter((b) => (region === 'us' ? isUSLead(b) : !isUSLead(b))),
+    () => savedBusinesses.filter((b) => getLeadRegion(b) === region),
     [savedBusinesses, region]
   );
   const regionScrapeRuns = useMemo(
-    () => scrapeRuns.filter((r) => (region === 'us' ? isUSLead(r) : !isUSLead(r))),
+    () => scrapeRuns.filter((r) => getLeadRegion(r) === region),
     [scrapeRuns, region]
   );
 
@@ -714,41 +767,29 @@ export default function AdminOverviewPage() {
           />
           <div>
             <div className="font-bold text-base text-[#064E3B] leading-tight">CraftLeads</div>
-            <div className="text-[11px] text-slate-500">
-              {region === 'us' ? 'USA CRM' : 'Tamil Nadu CRM'}
-            </div>
+            <div className="text-[11px] text-slate-500">{REGION_META[region].crm}</div>
           </div>
         </div>
 
-        {/* Region Switcher: Tamil Nadu vs USA */}
+        {/* Region Switcher: TN, USA, Pondicherry, Kerala, Kanyakumari, Andaman */}
         <div className="px-3 pt-3">
-          <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => {
-                setRegion('tn');
-                setDistrict('Chennai');
-                resetFilters();
-              }}
-              className={`py-1.5 rounded-lg transition ${
-                region === 'tn' ? 'bg-[#064E3B] text-white shadow-sm' : 'text-slate-600'
-              }`}
-            >
-              🇮🇳 Tamil Nadu
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setRegion('us');
-                setDistrict('New York, NY');
-                resetFilters();
-              }}
-              className={`py-1.5 rounded-lg transition ${
-                region === 'us' ? 'bg-[#064E3B] text-white shadow-sm' : 'text-slate-600'
-              }`}
-            >
-              🇺🇸 USA
-            </button>
+          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 text-[11px] font-semibold">
+            {(Object.keys(REGION_META) as RegionKey[]).map((rk) => (
+              <button
+                key={rk}
+                type="button"
+                onClick={() => {
+                  setRegion(rk);
+                  setDistrict(REGION_META[rk].defaultDistrict);
+                  resetFilters();
+                }}
+                className={`py-1.5 px-1 rounded-lg transition truncate ${
+                  region === rk ? 'bg-[#064E3B] text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'
+                }`}
+              >
+                {REGION_META[rk].label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -1316,7 +1357,7 @@ export default function AdminOverviewPage() {
                   onChange={(e) => setDistrict(e.target.value)}
                   className="px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-white w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-[#064E3B]"
                 >
-                  {(region === 'us' ? US_CITIES : ALL_38_TN_DISTRICTS).map((d) => (
+                  {REGION_META[region].list.map((d) => (
                     <option key={d} value={d}>
                       {d}
                     </option>

@@ -67,28 +67,47 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F0FDF4]">
-      <div className="lg:w-1/2 bg-[#064E3B] text-white p-10 flex flex-col justify-between">
-        <div className="flex items-center gap-3">
-          <img
-            src="/logo.jpg"
-            alt="CraftTech Logo"
-            className="h-12 w-auto rounded-lg bg-white p-1 object-contain"
-          />
-          <div>
-            <div className="text-2xl font-bold">CraftLeads</div>
-            <div className="text-xs text-emerald-200">Craft • Build • Innovate</div>
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC]">
+      <div className="lg:w-1/2 bg-[#064E3B] text-white p-8 lg:p-10 flex flex-col justify-between">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo.jpg"
+              alt="CraftTech Logo"
+              className="h-11 w-auto rounded-lg bg-white p-1 object-contain"
+            />
+            <div>
+              <div className="text-xl font-bold tracking-tight">CraftLeads</div>
+              <div className="text-xs text-emerald-200">by CraftTech</div>
+            </div>
           </div>
+          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#D1FAE5] text-[#064E3B]">
+            11 Global Regions
+          </span>
         </div>
-        <h1 className="text-3xl font-bold max-w-md">
-          Hourly Tamil Nadu Colleges, Business Clients &amp; Web/App Requests.
-        </h1>
-        <div className="text-xs text-emerald-200/70">© CraftTech</div>
+
+        <div className="my-10 lg:my-auto max-w-lg space-y-4">
+          <h1 className="text-3xl lg:text-4xl font-bold leading-tight tracking-tight">
+            High-intent local leads, verified and ready to pitch.
+          </h1>
+          <p className="text-sm lg:text-base text-emerald-100/90 leading-relaxed">
+            Discover colleges and local businesses without websites across Tamil Nadu, UAE, Singapore, USA, and 7 more territories—complete with verified phone numbers, Google Maps links, and instant WhatsApp outreach.
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between text-xs text-emerald-200/80 pt-4 border-t border-emerald-800/70">
+          <span>CraftTech Internal &amp; Partner CRM</span>
+          <span className="font-mono">Live Supabase</span>
+        </div>
       </div>
 
       <div className="lg:w-1/2 flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-white rounded-xl border border-[#E2E8F0] p-8 shadow-sm">
-          <div className="grid grid-cols-2 p-1 bg-[#F0FDF4] rounded-xl border border-[#E2E8F0] mb-6">
+        <div className="w-full max-w-md bg-white rounded-2xl border border-[#E2E8F0] p-8 shadow-sm">
+          <div className="mb-6">
+            <h2 className="text-2xl font-bold text-[#0F172A]">Welcome back</h2>
+            <p className="text-sm text-[#475569] mt-1">Sign in to access your regional lead pipeline.</p>
+          </div>
+          <div className="grid grid-cols-2 p-1 bg-[#F1F5F9] rounded-xl border border-[#E2E8F0] mb-6">
             <button
               type="button"
               onClick={() => setLoginType('user')}

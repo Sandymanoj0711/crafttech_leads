@@ -25,9 +25,42 @@ US_CITIES = {
 }
 
 
+PONDICHERRY_CITIES = {"Puducherry", "Karaikal", "Mahe", "Yanam"}
+KERALA_DISTRICTS = {
+    "Thiruvananthapuram", "Kochi", "Kozhikode", "Thrissur", "Kollam",
+    "Kannur", "Alappuzha", "Palakkad", "Malappuram", "Kottayam",
+    "Kasaragod", "Pathanamthitta", "Idukki", "Wayanad",
+}
+ANDAMAN_CITIES = {"Port Blair", "Havelock Island", "Neil Island", "Diglipur", "Car Nicobar"}
+KANYAKUMARI_TOWNS = {"Kanyakumari", "Nagercoil", "Marthandam", "Colachel", "Kuzhithurai"}
+SINGAPORE_AREAS = {"Singapore", "Little India, Singapore", "Jurong East, Singapore"}
+MALAYSIA_CITIES = {"Kuala Lumpur", "Penang", "Johor Bahru", "Ipoh", "Klang", "Seremban"}
+SRILANKA_CITIES = {"Jaffna", "Trincomalee", "Batticaloa", "Vavuniya", "Mannar", "Kilinochchi"}
+UAE_CITIES = {"Dubai", "Abu Dhabi", "Sharjah"}
+METRO_HUBS = {"Bengaluru", "Mumbai"}
+
+
 def _region_suffix(district: str) -> tuple[str, str]:
     if district in US_CITIES or district.endswith((", USA", ", US")):
         return "USA", "us"
+    if district in SINGAPORE_AREAS:
+        return "Singapore", "sg"
+    if district in MALAYSIA_CITIES:
+        return "Malaysia", "my"
+    if district in SRILANKA_CITIES:
+        return "Sri Lanka", "lk"
+    if district in UAE_CITIES:
+        return "United Arab Emirates", "ae"
+    if district in METRO_HUBS:
+        return "India", "in"
+    if district in PONDICHERRY_CITIES:
+        return "Puducherry, India", "in"
+    if district in KERALA_DISTRICTS:
+        return "Kerala, India", "in"
+    if district in ANDAMAN_CITIES:
+        return "Andaman and Nicobar Islands, India", "in"
+    if district in KANYAKUMARI_TOWNS:
+        return "Kanyakumari, Tamil Nadu", "in"
     return "Tamil Nadu", "in"
 
 
