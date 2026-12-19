@@ -1,4 +1,6 @@
 from datetime import datetime, timezone
+import re
+import httpx
 
 from app.database import SessionLocal
 from app.models.business import Business
@@ -12,6 +14,32 @@ from app.services.scrapers.tn_districts import (
     normalize_phone,
 )
 from app.tasks.celery_app import celery_app
+
+
+EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
+IGNORE_EMAIL_DOMAINS = ("example.com", "sentry.io", "wixpress.com", "domain.com", "email.com")
+
+
+def _extract_email_from_website(url: str | None) -> str | None:
+    """Best-effort, fast (3s) extraction of a public contact email from a website homepage."""
+    if not url:
+        return None
+    target_url = url if url.startswith(("http://", "https://")) else f"https://{url}"
+    try:
+        with httpx.Client(timeout=3.0, follow_redirects=True) as client:
+            resp = client.get(target_url, headers={"User-Agent": "CraftLeadsBot/1.0"})
+            if resp.status_code >= 400:
+                return None
+            for match in EMAIL_RE.findall(resp.text[:100000]):
+                low = match.lower()
+                if any(low.endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js")):
+                    continue
+                if any(dom in low for dom in IGNORE_EMAIL_DOMAINS):
+                    continue
+                return match[:250]
+    except Exception:
+        return None
+    return None
 
 
 def _classify_college(name: str, types: list[str] | None = None) -> tuple[str, str]:
@@ -175,6 +203,32 @@ def scrape_all_districts():
     for district in TN_DISTRICTS:
         scrape_district.delay(district)
     return {"queued": len(TN_DISTRICTS)}
+
+
+EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
+IGNORE_EMAIL_DOMAINS = ("example.com", "sentry.io", "wixpress.com", "domain.com", "email.com")
+
+
+def _extract_email_from_website(url: str | None) -> str | None:
+    """Best-effort, fast (3s) extraction of a public contact email from a website homepage."""
+    if not url:
+        return None
+    target_url = url if url.startswith(("http://", "https://")) else f"https://{url}"
+    try:
+        with httpx.Client(timeout=3.0, follow_redirects=True) as client:
+            resp = client.get(target_url, headers={"User-Agent": "CraftLeadsBot/1.0"})
+            if resp.status_code >= 400:
+                return None
+            for match in EMAIL_RE.findall(resp.text[:100000]):
+                low = match.lower()
+                if any(low.endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js")):
+                    continue
+                if any(dom in low for dom in IGNORE_EMAIL_DOMAINS):
+                    continue
+                return match[:250]
+    except Exception:
+        return None
+    return None
 
 
 def _classify_college(name: str, types: list[str] | None = None) -> tuple[str, str]:
@@ -378,6 +432,7 @@ def scrape_district(self, district: str, target: str = "all"):
                 website = p.get("websiteUri")
                 if website:
                     website = str(website)[:5000]
+                email = _extract_email_from_website(website)
                 loc = p.get("location") or {}
                 lat, lng = loc.get("latitude"), loc.get("longitude")
 

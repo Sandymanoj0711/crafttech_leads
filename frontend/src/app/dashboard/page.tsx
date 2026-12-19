@@ -242,6 +242,14 @@ export default function DashboardPage() {
                   )}
                 </div>
                 {item.address && <p className="text-xs text-slate-500">{item.address}</p>}
+                {item.email && (
+                  <a
+                    href={`mailto:${item.email}`}
+                    className="inline-block text-xs font-medium text-[#064E3B] hover:underline break-all"
+                  >
+                    ✉️ {item.email}
+                  </a>
+                )}
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
