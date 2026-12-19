@@ -36,6 +36,14 @@ const ALL_38_TN_DISTRICTS = [
   'Viluppuram', 'Virudhunagar',
 ];
 
+const US_CITIES = [
+  'New York, NY', 'Los Angeles, CA', 'Chicago, IL', 'Houston, TX',
+  'Austin, TX', 'San Francisco, CA', 'Seattle, WA', 'Miami, FL',
+  'Boston, MA', 'Dallas, TX', 'Atlanta, GA', 'Denver, CO',
+];
+const US_CITY_SET = new Set(US_CITIES);
+const isUSLead = (item: any) => US_CITY_SET.has(item?.district || '');
+
 const normalizeDistrictName = (d?: string) => {
   const s = (d || '').trim();
   const low = s.toLowerCase();
@@ -48,6 +56,7 @@ const normalizeDistrictName = (d?: string) => {
 
 export default function AdminOverviewPage() {
   const router = useRouter();
+  const [region, setRegion] = useState<'tn' | 'us'>('tn');
   const [tab, setTab] = useState<Tab>('overview');
   const [colleges, setColleges] = useState<any[]>([]);
   const [businesses, setBusinesses] = useState<any[]>([]);
@@ -519,7 +528,16 @@ export default function AdminOverviewPage() {
     }
   };
 
-  const activeList = tab === 'colleges' ? colleges : businesses;
+  const regionColleges = useMemo(
+    () => colleges.filter((c) => (region === 'us' ? isUSLead(c) : !isUSLead(c))),
+    [colleges, region]
+  );
+  const regionBusinesses = useMemo(
+    () => businesses.filter((b) => (region === 'us' ? isUSLead(b) : !isUSLead(b))),
+    [businesses, region]
+  );
+
+  const activeList = tab === 'colleges' ? regionColleges : regionBusinesses;
 
   const districtCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -531,13 +549,14 @@ export default function AdminOverviewPage() {
   }, [activeList]);
 
   const districtOptions = useMemo(() => {
-    const set = new Set<string>(ALL_38_TN_DISTRICTS);
+    const base = region === 'us' ? US_CITIES : ALL_38_TN_DISTRICTS;
+    const set = new Set<string>(base);
     activeList.forEach((item) => {
       const d = normalizeDistrictName(item.district);
       if (d) set.add(d);
     });
     return Array.from(set).sort();
-  }, [activeList]);
+  }, [activeList, region]);
 
   const districtScopedList = useMemo(
     () =>
@@ -663,6 +682,38 @@ export default function AdminOverviewPage() {
           <div>
             <div className="font-bold text-base text-[#064E3B] leading-tight">CraftLeads</div>
             <div className="text-[11px] text-slate-500">Tamil Nadu CRM</div>
+          </div>
+        </div>
+
+        {/* Region Switcher: Tamil Nadu vs USA */}
+        <div className="px-3 pt-3">
+          <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setRegion('tn');
+                setDistrict('Chennai');
+                resetFilters();
+              }}
+              className={`py-1.5 rounded-lg transition ${
+                region === 'tn' ? 'bg-[#064E3B] text-white shadow-sm' : 'text-slate-600'
+              }`}
+            >
+              🇮🇳 Tamil Nadu
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRegion('us');
+                setDistrict('New York, NY');
+                resetFilters();
+              }}
+              className={`py-1.5 rounded-lg transition ${
+                region === 'us' ? 'bg-[#064E3B] text-white shadow-sm' : 'text-slate-600'
+              }`}
+            >
+              🇺🇸 USA
+            </button>
           </div>
         </div>
 
@@ -1201,7 +1252,7 @@ export default function AdminOverviewPage() {
                   onChange={(e) => setDistrict(e.target.value)}
                   className="px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-white w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-[#064E3B]"
                 >
-                  {ALL_38_TN_DISTRICTS.map((d) => (
+                  {(region === 'us' ? US_CITIES : ALL_38_TN_DISTRICTS).map((d) => (
                     <option key={d} value={d}>
                       {d}
                     </option>

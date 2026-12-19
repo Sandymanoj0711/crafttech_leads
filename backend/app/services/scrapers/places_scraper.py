@@ -18,25 +18,39 @@ FIELD_MASK = (
 )
 
 
+US_CITIES = {
+    "New York, NY", "Los Angeles, CA", "Chicago, IL", "Houston, TX",
+    "Austin, TX", "San Francisco, CA", "Seattle, WA", "Miami, FL",
+    "Boston, MA", "Dallas, TX", "Atlanta, GA", "Denver, CO",
+}
+
+
+def _region_suffix(district: str) -> tuple[str, str]:
+    if district in US_CITIES or district.endswith((", USA", ", US")):
+        return "USA", "us"
+    return "Tamil Nadu", "in"
+
+
 def _fetch_from_google_places(district: str, query_type: str) -> list[dict]:
     """Fetch colleges or local businesses from official Google Places API (New)."""
+    region_name, _ = _region_suffix(district)
     queries = (
         [
-            f"arts and science colleges in {district}, Tamil Nadu",
-            f"government arts and science colleges in {district}, Tamil Nadu",
-            f"women colleges in {district}, Tamil Nadu",
-            f"engineering colleges in {district}, Tamil Nadu",
-            f"medical dental nursing pharmacy colleges in {district}, Tamil Nadu",
-            f"polytechnic law education agriculture colleges in {district}, Tamil Nadu",
-            f"management business school research institutes in {district}, Tamil Nadu",
+            f"arts and science colleges in {district}, {region_name}",
+            f"government arts and science colleges in {district}, {region_name}",
+            f"women colleges in {district}, {region_name}",
+            f"engineering colleges in {district}, {region_name}",
+            f"medical dental nursing pharmacy colleges in {district}, {region_name}",
+            f"polytechnic law education agriculture colleges in {district}, {region_name}",
+            f"management business school research institutes in {district}, {region_name}",
         ]
         if query_type == "college"
         else [
-            f"IT software digital marketing companies in {district}, Tamil Nadu",
-            f"manufacturing automobile textile companies in {district}, Tamil Nadu",
-            f"hospitals clinics pharmacies in {district}, Tamil Nadu",
-            f"hotels restaurants real estate construction in {district}, Tamil Nadu",
-            f"retail shops training centres financial services in {district}, Tamil Nadu",
+            f"IT software digital marketing companies in {district}, {region_name}",
+            f"manufacturing automobile textile companies in {district}, {region_name}",
+            f"hospitals clinics pharmacies in {district}, {region_name}",
+            f"hotels restaurants real estate construction in {district}, {region_name}",
+            f"retail shops training centres financial services in {district}, {region_name}",
         ]
     )
     headers = {
@@ -60,23 +74,24 @@ def _fetch_from_google_places(district: str, query_type: str) -> list[dict]:
 
 def _fetch_from_serper(district: str, query_type: str) -> list[dict]:
     """Fetch colleges or local businesses from Serper.dev Places API across all streams/categories."""
+    region_name, gl_code = _region_suffix(district)
     queries = (
         [
-            f"arts and science colleges in {district}, Tamil Nadu",
-            f"government arts and science colleges in {district}, Tamil Nadu",
-            f"women colleges in {district}, Tamil Nadu",
-            f"engineering colleges in {district}, Tamil Nadu",
-            f"medical dental nursing pharmacy colleges in {district}, Tamil Nadu",
-            f"polytechnic law education agriculture colleges in {district}, Tamil Nadu",
-            f"management business school research institutes in {district}, Tamil Nadu",
+            f"arts and science colleges in {district}, {region_name}",
+            f"government arts and science colleges in {district}, {region_name}",
+            f"women colleges in {district}, {region_name}",
+            f"engineering colleges in {district}, {region_name}",
+            f"medical dental nursing pharmacy colleges in {district}, {region_name}",
+            f"polytechnic law education agriculture colleges in {district}, {region_name}",
+            f"management business school research institutes in {district}, {region_name}",
         ]
         if query_type == "college"
         else [
-            f"IT software digital marketing companies in {district}, Tamil Nadu",
-            f"manufacturing automobile textile companies in {district}, Tamil Nadu",
-            f"hospitals clinics pharmacies in {district}, Tamil Nadu",
-            f"hotels restaurants real estate construction in {district}, Tamil Nadu",
-            f"retail shops training centres financial services in {district}, Tamil Nadu",
+            f"IT software digital marketing companies in {district}, {region_name}",
+            f"manufacturing automobile textile companies in {district}, {region_name}",
+            f"hospitals clinics pharmacies in {district}, {region_name}",
+            f"hotels restaurants real estate construction in {district}, {region_name}",
+            f"retail shops training centres financial services in {district}, {region_name}",
         ]
     )
     headers = {
@@ -92,7 +107,7 @@ def _fetch_from_serper(district: str, query_type: str) -> list[dict]:
                 resp = client.post(
                     SERPER_PLACES_URL,
                     headers=headers,
-                    json={"q": text_query, "gl": "in", "page": page},
+                    json={"q": text_query, "gl": gl_code, "page": page},
                 )
                 resp.raise_for_status()
                 raw_places = resp.json().get("places", [])
