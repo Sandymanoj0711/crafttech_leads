@@ -774,22 +774,34 @@ export default function AdminOverviewPage() {
         {/* Region Switcher: TN, USA, Pondicherry, Kerala, Kanyakumari, Andaman */}
         <div className="px-3 pt-3">
           <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 text-[11px] font-semibold">
-            {(Object.keys(REGION_META) as RegionKey[]).map((rk) => (
-              <button
-                key={rk}
-                type="button"
-                onClick={() => {
-                  setRegion(rk);
-                  setDistrict(REGION_META[rk].defaultDistrict);
-                  resetFilters();
-                }}
-                className={`py-1.5 px-1 rounded-lg transition truncate ${
-                  region === rk ? 'bg-[#064E3B] text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'
-                }`}
-              >
-                {REGION_META[rk].label}
-              </button>
-            ))}
+            {(Object.keys(REGION_META) as RegionKey[]).map((rk) => {
+              const totalInRegion =
+                colleges.filter((c) => getRegionForDistrict(c.district) === rk).length +
+                businesses.filter((b) => getRegionForDistrict(b.district) === rk).length;
+              return (
+                <button
+                  key={rk}
+                  type="button"
+                  onClick={() => {
+                    setRegion(rk);
+                    setDistrict(REGION_META[rk].defaultDistrict);
+                    resetFilters();
+                  }}
+                  className={`py-1.5 px-1.5 rounded-lg transition flex items-center justify-between gap-1 ${
+                    region === rk ? 'bg-[#064E3B] text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'
+                  }`}
+                >
+                  <span className="truncate">{REGION_META[rk].label}</span>
+                  <span
+                    className={`text-[10px] px-1 py-0.2 rounded font-mono ${
+                      region === rk ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
+                    }`}
+                  >
+                    {totalInRegion}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
