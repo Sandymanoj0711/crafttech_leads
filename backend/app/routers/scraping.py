@@ -7,7 +7,35 @@ from app.deps import get_current_user, limiter, require_admin
 from app.models.scrape_run import ScrapeRun, SystemSetting
 from app.models.user import User
 from app.services.activity_service import log_activity
-from app.services.scrapers.places_scraper import get_districts_for_region
+from app.services.scrapers.places_scraper import (
+    ANDAMAN_CITIES,
+    KANYAKUMARI_TOWNS,
+    KERALA_DISTRICTS,
+    MALAYSIA_CITIES,
+    METRO_HUBS,
+    PONDICHERRY_CITIES,
+    SINGAPORE_AREAS,
+    SRILANKA_CITIES,
+    UAE_CITIES,
+    US_CITIES,
+)
+
+
+def get_districts_for_region(region: str) -> list[str]:
+    region_map = {
+        "tn": MAJOR_TN_DISTRICTS,
+        "us": sorted(US_CITIES),
+        "py": sorted(PONDICHERRY_CITIES),
+        "kl": sorted(KERALA_DISTRICTS),
+        "kk": sorted(KANYAKUMARI_TOWNS),
+        "an": sorted(ANDAMAN_CITIES),
+        "sg": sorted(SINGAPORE_AREAS),
+        "my": sorted(MALAYSIA_CITIES),
+        "lk": sorted(SRILANKA_CITIES),
+        "ae": sorted(UAE_CITIES),
+        "in_metro": sorted(METRO_HUBS),
+    }
+    return region_map.get(region.lower(), [])
 from app.tasks.scrape_tasks import run_full_tn_scrape, run_full_us_scrape, scrape_district
 
 router = APIRouter(tags=["scraping"])
