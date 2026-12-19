@@ -1393,19 +1393,16 @@ export default function AdminOverviewPage() {
                   onClick={async () => {
                     if (scrapingBusy || safeCooldown > 0) return;
                     setScrapingBusy(true);
-                    setScrapeMessage('');
+                    setStatusMsg('');
                     try {
-                      const res = await fetch(`${API}/admin/scraping/region/${region}/run?target=all`, {
+                      const data = await apiFetch<{ message?: string }>(`/admin/scraping/region/${region}/run?target=all`, {
                         method: 'POST',
-                        headers: { Authorization: `Bearer ${token}` },
                       });
-                      const data = await res.json().catch(() => ({}));
-                      if (!res.ok) throw new Error(data.detail || 'Failed to start whole-region scrape');
                       setSafeCooldown(60);
-                      setScrapeMessage(data.message || `Started whole-region scrape for ${REGION_META[region].label}.`);
+                      setStatusMsg(data.message || `Started whole-region scrape for ${REGION_META[region].label}.`);
                       setTimeout(() => loadData(true), 2000);
                     } catch (err: any) {
-                      setScrapeMessage(err?.message || 'Failed to start whole-region scrape');
+                      setStatusMsg(err?.message || 'Failed to start whole-region scrape');
                     } finally {
                       setScrapingBusy(false);
                     }
