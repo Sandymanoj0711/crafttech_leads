@@ -50,3 +50,26 @@ body {
   color: #F8FAFC !important;
   border-color: #334155 !important;
 }
+
+/* High-contrast emerald & action buttons in Dark Mode */
+.dark-theme .text-\[\#064E3B\],
+.dark-theme .text-emerald-900,
+.dark-theme .text-emerald-800,
+.dark-theme .text-emerald-700 {
+  color: #34D399 !important;
+}
+
+.dark-theme .bg-slate-900 {
+  background-color: #334155 !important;
+  color: #F8FAFC !important;
+}
+
+.dark-theme .bg-red-50 {
+  background-color: rgba(127, 29, 29, 0.35) !important;
+  border-color: #991B1B !important;
+}
+
+.dark-theme .text-red-600,
+.dark-theme .text-red-700 {
+  color: #FCA5A5 !important;
+}
