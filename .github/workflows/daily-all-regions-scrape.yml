@@ -1,0 +1,26 @@
+name: Daily All-Regions Scrape (All 11 Regions)
+
+on:
+  schedule:
+    # 6:47 AM IST = 01:17 UTC
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+
+jobs:
+  trigger-all-regions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake API and trigger all 11 regions scrape
+        env:
+          API_URL: https://craftleads-api.onrender.com
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          set -e
+          curl -fsS --retry 5 --retry-delay 10 "$API_URL/health" > /dev/null
+          TOKEN=$(curl -fsS -X POST "$API_URL/auth/login" \
+            -H "Content-Type: application/json" \
+            -d "{\"email\":\"${ADMIN_EMAIL:-admin@crafttech.in}\",\"password\":\"${ADMIN_PASSWORD:-ChangeMe123!}\",\"login_type\":\"admin\"}" \
+            | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+          curl -fsS -X POST "$API_URL/admin/scraping/all-regions/run?target=all" \
+            -H "Authorization: Bearer $TOKEN"
