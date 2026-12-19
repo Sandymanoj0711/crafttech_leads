@@ -1411,6 +1411,30 @@ export default function AdminOverviewPage() {
                 >
                   {scrapingBusy ? 'Working...' : safeCooldown > 0 ? `Wait ${safeCooldown}s` : `Scrape Whole ${REGION_META[region].label}`}
                 </button>
+                <button
+                  type="button"
+                  disabled={scrapingBusy || safeCooldown > 0}
+                  onClick={async () => {
+                    if (scrapingBusy || safeCooldown > 0) return;
+                    setScrapingBusy(true);
+                    setStatusMsg('');
+                    try {
+                      const data = await apiFetch<{ message?: string }>('/admin/scraping/all-regions/run?target=all', {
+                        method: 'POST',
+                      });
+                      setSafeCooldown(60);
+                      setStatusMsg(data.message || 'Started live scrape for all 11 regions in background.');
+                      setTimeout(() => loadData(true), 2000);
+                    } catch (err: any) {
+                      setStatusMsg(err?.message || 'Failed to start all-regions scrape');
+                    } finally {
+                      setScrapingBusy(false);
+                    }
+                  }}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-amber-500 text-slate-950 rounded-xl text-sm font-semibold hover:bg-amber-400 disabled:opacity-50"
+                >
+                  {scrapingBusy ? 'Working...' : safeCooldown > 0 ? `Wait ${safeCooldown}s` : 'Scrape All 11 Regions'}
+                </button>
                 {(scrapeRuns.some((r) => r.status === 'running') || tnProgress?.status === 'running') && (
                   <button
                     type="button"

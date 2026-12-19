@@ -7,7 +7,7 @@ from app.deps import get_current_user, limiter, require_admin
 from app.models.scrape_run import ScrapeRun, SystemSetting
 from app.models.user import User
 from app.services.activity_service import log_activity
-from app.services.scrapers.places_scraper import get_districts_for_region
+from app.services.scrapers.places_scraper import REGION_DISTRICTS, get_districts_for_region
 from app.tasks.scrape_tasks import run_full_tn_scrape, run_full_us_scrape, scrape_district
 
 router = APIRouter(tags=["scraping"])
@@ -142,6 +142,33 @@ def admin_run_all_major_districts(
         background_tasks.add_task(scrape_district, d, target)
     log_activity(db, admin, "refresh", "all_districts", f"major_tn:{target}", {"by": "admin"}, request)
     return {"message": f"Started live {target} scrape for {len(MAJOR_TN_DISTRICTS)} major Tamil Nadu districts."}
+
+
+@router.post("/admin/scraping/all-regions/run")
+def admin_run_all_regions(
+    background_tasks: BackgroundTasks,
+    request: Request,
+    target: str = "all",
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    total_locations = 0
+    for reg, districts in REGION_DISTRICTS.items():
+        for d in districts:
+            background_tasks.add_task(scrape_district, d, target)
+            total_locations += 1
+    log_activity(
+        db,
+        admin,
+        "refresh",
+        "all_regions",
+        target,
+        {"by": "admin", "regions": len(REGION_DISTRICTS), "count": total_locations},
+        request,
+    )
+    return {
+        "message": f"Started live {target} scrape for all {len(REGION_DISTRICTS)} regions ({total_locations} locations) in background."
+    }
 
 
 @router.post("/admin/scraping/region/{region}/run")
