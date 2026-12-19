@@ -41,8 +41,8 @@ const US_CITIES = [
   'Austin, TX', 'San Francisco, CA', 'Seattle, WA', 'Miami, FL',
   'Boston, MA', 'Dallas, TX', 'Atlanta, GA', 'Denver, CO',
 ];
-const US_CITY_SET = new Set(US_CITIES);
-const isUSLead = (item: any) => US_CITY_SET.has(item?.district || '');
+const US_CITY_SET = new Set(US_CITIES.map((c) => c.toLowerCase()));
+const isUSLead = (item: any) => US_CITY_SET.has((item?.district || '').trim().toLowerCase());
 
 const normalizeDistrictName = (d?: string) => {
   const s = (d || '').trim();
@@ -623,8 +623,8 @@ export default function AdminOverviewPage() {
     [scrapeRuns]
   );
 
-  const nonWebsiteBusinesses = businesses.filter((b) => !b.website).length;
-  const nonWebsiteColleges = colleges.filter((c) => !c.website).length;
+  const nonWebsiteBusinesses = regionBusinesses.filter((b) => !b.website).length;
+  const nonWebsiteColleges = regionColleges.filter((c) => !c.website).length;
 
   const toggleSaveLead = (item: any, kind: 'college' | 'business') => {
     const key = item.id || item.source_id || item.name;
@@ -655,15 +655,28 @@ export default function AdminOverviewPage() {
     return list.some((x) => (x.id || x.source_id || x.name) === key);
   };
 
+  const regionSavedColleges = useMemo(
+    () => savedColleges.filter((c) => (region === 'us' ? isUSLead(c) : !isUSLead(c))),
+    [savedColleges, region]
+  );
+  const regionSavedBusinesses = useMemo(
+    () => savedBusinesses.filter((b) => (region === 'us' ? isUSLead(b) : !isUSLead(b))),
+    [savedBusinesses, region]
+  );
+  const regionScrapeRuns = useMemo(
+    () => scrapeRuns.filter((r) => (region === 'us' ? isUSLead(r) : !isUSLead(r))),
+    [scrapeRuns, region]
+  );
+
   const navItems: { id: Tab; label: string; icon: any; count?: number }[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'colleges', label: 'Colleges', icon: GraduationCap, count: colleges.length },
-    { id: 'businesses', label: 'Businesses', icon: Building2, count: businesses.length },
+    { id: 'colleges', label: 'Colleges', icon: GraduationCap, count: regionColleges.length },
+    { id: 'businesses', label: 'Businesses', icon: Building2, count: regionBusinesses.length },
     {
       id: 'favorites',
       label: 'Favorites',
       icon: Bookmark,
-      count: savedColleges.length + savedBusinesses.length,
+      count: regionSavedColleges.length + regionSavedBusinesses.length,
     },
     { id: 'scraping', label: 'Scraping', icon: Radar },
     { id: 'users', label: 'Users', icon: Users, count: users.length },
@@ -877,7 +890,7 @@ export default function AdminOverviewPage() {
                     <GraduationCap className="w-5 h-5 text-[#064E3B]" />
                   </div>
                   <div className="text-3xl font-bold mt-2 text-slate-900">
-                    {loading && colleges.length === 0 ? '...' : colleges.length}
+                    {loading && regionColleges.length === 0 ? '...' : regionColleges.length}
                   </div>
                   <div className="text-xs text-[#10B981] font-medium mt-1">
                     {nonWebsiteColleges} without website
@@ -890,7 +903,7 @@ export default function AdminOverviewPage() {
                     <Building2 className="w-5 h-5 text-[#064E3B]" />
                   </div>
                   <div className="text-3xl font-bold mt-2 text-slate-900">
-                    {loading && businesses.length === 0 ? '...' : businesses.length}
+                    {loading && regionBusinesses.length === 0 ? '...' : regionBusinesses.length}
                   </div>
                   <div className="text-xs text-[#10B981] font-medium mt-1">
                     {nonWebsiteBusinesses} without website
@@ -927,13 +940,13 @@ export default function AdminOverviewPage() {
                 <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                   <h3 className="text-sm font-semibold text-slate-900">College Streams &amp; Management</h3>
                   {[
-                    { label: 'Arts & Science', count: colleges.filter((c) => String(c.category || '').includes('Arts')).length, color: 'bg-emerald-600' },
-                    { label: 'Engineering', count: colleges.filter((c) => String(c.category || '').includes('Engineering')).length, color: 'bg-teal-600' },
-                    { label: 'Medical / Nursing / Pharma', count: colleges.filter((c) => /Medical|Nursing|Dental|Pharmacy/i.test(c.category || '')).length, color: 'bg-sky-600' },
-                    { label: 'Government / Aided', count: colleges.filter((c) => c.college_type === 'government' || c.college_type === 'aided').length, color: 'bg-amber-500' },
-                    { label: 'Girls / Women Colleges', count: colleges.filter((c) => String(c.category || '').includes('Girls')).length, color: 'bg-rose-500' },
+                    { label: 'Arts & Science', count: regionColleges.filter((c) => String(c.category || '').includes('Arts')).length, color: 'bg-emerald-600' },
+                    { label: 'Engineering', count: regionColleges.filter((c) => String(c.category || '').includes('Engineering')).length, color: 'bg-teal-600' },
+                    { label: 'Medical / Nursing / Pharma', count: regionColleges.filter((c) => /Medical|Nursing|Dental|Pharmacy/i.test(c.category || '')).length, color: 'bg-sky-600' },
+                    { label: 'Government / Aided', count: regionColleges.filter((c) => c.college_type === 'government' || c.college_type === 'aided').length, color: 'bg-amber-500' },
+                    { label: 'Girls / Women Colleges', count: regionColleges.filter((c) => String(c.category || '').includes('Girls')).length, color: 'bg-rose-500' },
                   ].map((row) => {
-                    const pct = colleges.length ? Math.round((row.count / colleges.length) * 100) : 0;
+                    const pct = regionColleges.length ? Math.round((row.count / regionColleges.length) * 100) : 0;
                     return (
                       <div key={row.label} className="space-y-1 text-xs">
                         <div className="flex justify-between">
@@ -951,7 +964,7 @@ export default function AdminOverviewPage() {
                 <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                   <h3 className="text-sm font-semibold text-slate-900">Top Districts (Colleges + Businesses)</h3>
                   {Array.from(
-                    [...colleges, ...businesses].reduce<Map<string, number>>((acc, item) => {
+                    [...regionColleges, ...regionBusinesses].reduce<Map<string, number>>((acc, item) => {
                       const d = item.district || 'Unknown';
                       acc.set(d, (acc.get(d) || 0) + 1);
                       return acc;
@@ -960,7 +973,7 @@ export default function AdminOverviewPage() {
                     .sort((a, b) => Number(b[1]) - Number(a[1]))
                     .slice(0, 6)
                     .map(([dist, cnt]) => {
-                      const total = colleges.length + businesses.length || 1;
+                      const total = regionColleges.length + regionBusinesses.length || 1;
                       const pct = Math.round((cnt / total) * 100);
                       return (
                         <div key={dist} className="space-y-1 text-xs">
@@ -1060,25 +1073,25 @@ export default function AdminOverviewPage() {
                 </div>
               </div>
 
-              {/* Today's New Leads Summary Cards */}
+              {/* Today's New Leads Summary Cards (Region-separated) */}
               {(() => {
                 const todayStr = new Date().toDateString();
                 const isToday = (item: any) =>
                   item.first_seen_at && new Date(item.first_seen_at).toDateString() === todayStr;
-                const newCollegesToday = colleges.filter(isToday).length;
-                const newBusinessesToday = businesses.filter(isToday).length;
+                const newCollegesToday = regionColleges.filter(isToday).length;
+                const newBusinessesToday = regionBusinesses.filter(isToday).length;
                 const totalNewToday = newCollegesToday + newBusinessesToday;
 
                 // Group colleges & businesses by date (YYYY-MM-DD) for daily history
                 const dailyMap = new Map<string, { colleges: number; businesses: number }>();
-                colleges.forEach((c) => {
+                regionColleges.forEach((c) => {
                   if (!c.first_seen_at) return;
                   const k = new Date(c.first_seen_at).toISOString().slice(0, 10);
                   const cur = dailyMap.get(k) || { colleges: 0, businesses: 0 };
                   cur.colleges += 1;
                   dailyMap.set(k, cur);
                 });
-                businesses.forEach((b) => {
+                regionBusinesses.forEach((b) => {
                   if (!b.first_seen_at) return;
                   const k = new Date(b.first_seen_at).toISOString().slice(0, 10);
                   const cur = dailyMap.get(k) || { colleges: 0, businesses: 0 };
@@ -1327,20 +1340,20 @@ export default function AdminOverviewPage() {
               <div className="pt-4 border-t border-slate-100">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h3 className="text-sm font-semibold text-slate-900">
-                    Full Scrape History ({scrapeRuns.length} runs preserved)
+                    Full Scrape History ({regionScrapeRuns.length} {region === 'us' ? 'USA' : 'TN'} runs preserved)
                   </h3>
-                  {scrapeRuns.some((r) => r.status === 'running') && (
+                  {regionScrapeRuns.some((r) => r.status === 'running') && (
                     <span className="inline-flex items-center gap-2 text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                       Scraping in progress... {scrapeElapsed}s
                     </span>
                   )}
                 </div>
-                {scrapeRuns.length === 0 ? (
-                  <p className="text-sm text-slate-500">No scrape runs recorded yet.</p>
+                {regionScrapeRuns.length === 0 ? (
+                  <p className="text-sm text-slate-500">No scrape runs recorded yet for {region === 'us' ? 'USA' : 'Tamil Nadu'}.</p>
                 ) : (
                   <ul className="divide-y divide-slate-100 text-sm max-h-[420px] overflow-y-auto pr-1">
-                    {scrapeRuns.map((run, idx) => (
+                    {regionScrapeRuns.map((run, idx) => (
                       <li key={run.id || idx} className="py-2.5 space-y-1">
                         <div className="flex flex-wrap justify-between items-center gap-2">
                           <div>
@@ -1448,13 +1461,13 @@ export default function AdminOverviewPage() {
                 <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                   <h3 className="text-sm font-semibold text-slate-900">College Streams &amp; Management</h3>
                   {[
-                    { label: 'Arts & Science', count: colleges.filter((c) => String(c.category || '').includes('Arts')).length, color: 'bg-emerald-600' },
-                    { label: 'Engineering', count: colleges.filter((c) => String(c.category || '').includes('Engineering')).length, color: 'bg-teal-600' },
-                    { label: 'Medical / Nursing / Pharma', count: colleges.filter((c) => /Medical|Nursing|Dental|Pharmacy/i.test(c.category || '')).length, color: 'bg-sky-600' },
-                    { label: 'Government / Aided', count: colleges.filter((c) => c.college_type === 'government' || c.college_type === 'aided').length, color: 'bg-amber-500' },
-                    { label: 'Girls / Women Colleges', count: colleges.filter((c) => String(c.category || '').includes('Girls')).length, color: 'bg-rose-500' },
+                    { label: 'Arts & Science', count: regionColleges.filter((c) => String(c.category || '').includes('Arts')).length, color: 'bg-emerald-600' },
+                    { label: 'Engineering', count: regionColleges.filter((c) => String(c.category || '').includes('Engineering')).length, color: 'bg-teal-600' },
+                    { label: 'Medical / Nursing / Pharma', count: regionColleges.filter((c) => /Medical|Nursing|Dental|Pharmacy/i.test(c.category || '')).length, color: 'bg-sky-600' },
+                    { label: 'Government / Aided', count: regionColleges.filter((c) => c.college_type === 'government' || c.college_type === 'aided').length, color: 'bg-amber-500' },
+                    { label: 'Girls / Women Colleges', count: regionColleges.filter((c) => String(c.category || '').includes('Girls')).length, color: 'bg-rose-500' },
                   ].map((row) => {
-                    const pct = colleges.length ? Math.round((row.count / colleges.length) * 100) : 0;
+                    const pct = regionColleges.length ? Math.round((row.count / regionColleges.length) * 100) : 0;
                     return (
                       <div key={row.label} className="space-y-1 text-xs">
                         <div className="flex justify-between">
@@ -1472,7 +1485,7 @@ export default function AdminOverviewPage() {
                 <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                   <h3 className="text-sm font-semibold text-slate-900">Top Districts (Colleges + Businesses)</h3>
                   {Array.from(
-                    [...colleges, ...businesses].reduce<Map<string, number>>((acc, item) => {
+                    [...regionColleges, ...regionBusinesses].reduce<Map<string, number>>((acc, item) => {
                       const d = item.district || 'Unknown';
                       acc.set(d, (acc.get(d) || 0) + 1);
                       return acc;
@@ -1481,7 +1494,7 @@ export default function AdminOverviewPage() {
                     .sort((a, b) => Number(b[1]) - Number(a[1]))
                     .slice(0, 6)
                     .map(([dist, cnt]) => {
-                      const total = colleges.length + businesses.length || 1;
+                      const total = regionColleges.length + regionBusinesses.length || 1;
                       const pct = Math.round((cnt / total) * 100);
                       return (
                         <div key={dist} className="space-y-1 text-xs">
@@ -1627,44 +1640,58 @@ export default function AdminOverviewPage() {
               <section className="space-y-3">
                 <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
                   <GraduationCap className="w-5 h-5 text-[#064E3B]" />
-                  Saved Colleges ({savedColleges.length})
+                  Saved Colleges ({regionSavedColleges.length})
                 </h2>
-                {savedColleges.length === 0 ? (
+                {regionSavedColleges.length === 0 ? (
                   <div className="bg-white p-6 rounded-2xl border border-slate-200 text-sm text-slate-500">
-                    No saved colleges yet. Click <strong>Save</strong> on any college card.
+                    No saved colleges in {region === 'us' ? 'USA' : 'Tamil Nadu'} yet. Click <strong>Save</strong> on any college card.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {savedColleges.map((item, idx) => (
-                      <div
-                        key={item.id || idx}
-                        className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-3"
-                      >
-                        <div>
-                          <h3 className="font-semibold text-base text-slate-900">{item.name}</h3>
-                          <p className="text-xs text-slate-500 mt-1">{item.district}</p>
-                          {item.address && (
-                            <p className="text-xs text-slate-500 mt-1">{item.address}</p>
-                          )}
+                    {regionSavedColleges.map((item, idx) => {
+                      const leadKey = getLeadKey(item, 'college');
+                      const meta = leadMeta[leadKey] || {};
+                      return (
+                        <div
+                          key={item.id || idx}
+                          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-3"
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <h3 className="font-semibold text-base text-slate-900">{item.name}</h3>
+                              <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-[#064E3B] border border-emerald-200 font-semibold">
+                                {meta.status || 'Not Contacted'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500">{item.district}</p>
+                            {item.address && (
+                              <p className="text-xs text-slate-500">{item.address}</p>
+                            )}
+                            {meta.note && (
+                              <p className="text-xs bg-amber-50 text-amber-900 px-2.5 py-1.5 rounded-lg border border-amber-200">
+                                📝 {meta.note}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                            {item.phone ? (
+                              <a href={`tel:${item.phone}`} className="font-mono text-[#064E3B] font-medium">
+                                {item.phone}
+                              </a>
+                            ) : (
+                              <span className="text-slate-400">No phone</span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => toggleSaveLead(item, 'college')}
+                              className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 font-medium"
+                            >
+                              Remove
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                          {item.phone ? (
-                            <a href={`tel:${item.phone}`} className="font-mono text-[#064E3B] font-medium">
-                              {item.phone}
-                            </a>
-                          ) : (
-                            <span className="text-slate-400">No phone</span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => toggleSaveLead(item, 'college')}
-                            className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 font-medium"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>
@@ -1672,46 +1699,60 @@ export default function AdminOverviewPage() {
               <section className="space-y-3">
                 <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
                   <Building2 className="w-5 h-5 text-[#064E3B]" />
-                  Saved Businesses ({savedBusinesses.length})
+                  Saved Businesses ({regionSavedBusinesses.length})
                 </h2>
-                {savedBusinesses.length === 0 ? (
+                {regionSavedBusinesses.length === 0 ? (
                   <div className="bg-white p-6 rounded-2xl border border-slate-200 text-sm text-slate-500">
-                    No saved businesses yet. Click <strong>Save</strong> on any business card.
+                    No saved businesses in {region === 'us' ? 'USA' : 'Tamil Nadu'} yet. Click <strong>Save</strong> on any business card.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {savedBusinesses.map((item, idx) => (
-                      <div
-                        key={item.id || idx}
-                        className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-3"
-                      >
-                        <div>
-                          <h3 className="font-semibold text-base text-slate-900">{item.name}</h3>
-                          <p className="text-xs text-slate-500 mt-1">
-                            {item.category || 'Business'} · {item.district}
-                          </p>
-                          {item.address && (
-                            <p className="text-xs text-slate-500 mt-1">{item.address}</p>
-                          )}
+                    {regionSavedBusinesses.map((item, idx) => {
+                      const leadKey = getLeadKey(item, 'business');
+                      const meta = leadMeta[leadKey] || {};
+                      return (
+                        <div
+                          key={item.id || idx}
+                          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-3"
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <h3 className="font-semibold text-base text-slate-900">{item.name}</h3>
+                              <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-[#064E3B] border border-emerald-200 font-semibold">
+                                {meta.status || 'Not Contacted'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500">
+                              {item.category || 'Business'} · {item.district}
+                            </p>
+                            {item.address && (
+                              <p className="text-xs text-slate-500">{item.address}</p>
+                            )}
+                            {meta.note && (
+                              <p className="text-xs bg-amber-50 text-amber-900 px-2.5 py-1.5 rounded-lg border border-amber-200">
+                                📝 {meta.note}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                            {item.phone ? (
+                              <a href={`tel:${item.phone}`} className="font-mono text-[#064E3B] font-medium">
+                                {item.phone}
+                              </a>
+                            ) : (
+                              <span className="text-slate-400">No phone</span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => toggleSaveLead(item, 'business')}
+                              className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 font-medium"
+                            >
+                              Remove
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                          {item.phone ? (
-                            <a href={`tel:${item.phone}`} className="font-mono text-[#064E3B] font-medium">
-                              {item.phone}
-                            </a>
-                          ) : (
-                            <span className="text-slate-400">No phone</span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => toggleSaveLead(item, 'business')}
-                            className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 font-medium"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>
