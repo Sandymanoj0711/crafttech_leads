@@ -1,29 +1,33 @@
-name: Daily Tamil Nadu Scrape (3:17 AM IST)
+name: Daily Scheduled Scrapes (TN 3:17 AM IST & USA 5:17 AM IST)
 
 on:
   schedule:
-    # 3:17 AM IST = 21:47 UTC (off-peak, once daily)
+    # 3:17 AM IST = 21:47 UTC (Tamil Nadu - 38 districts)
     - cron: '47 21 * * *'
+    # 5:17 AM IST = 23:47 UTC (USA - 12 cities, 2 hours later so zero conflict)
+    - cron: '47 23 * * *'
   workflow_dispatch:
 
 jobs:
   trigger-scrape:
     runs-on: ubuntu-latest
     steps:
-      - name: Wake API and trigger 38-district TN scrape
+      - name: Wake API and trigger region scrape
         env:
           API_URL: https://craftleads-api.onrender.com
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
         run: |
           set -e
-          # Wake up Render free tier
           curl -fsS --retry 5 --retry-delay 10 "$API_URL/health" > /dev/null
-          # Login as admin
           TOKEN=$(curl -fsS -X POST "$API_URL/auth/login" \
             -H "Content-Type: application/json" \
             -d "{\"email\":\"${ADMIN_EMAIL:-admin@crafttech.in}\",\"password\":\"${ADMIN_PASSWORD:-ChangeMe123!}\",\"login_type\":\"admin\"}" \
             | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
-          # Trigger full 38-district scrape
-          curl -fsS -X POST "$API_URL/admin/scraping/all-tn/run?target=all" \
-            -H "Authorization: Bearer $TOKEN"
+          if [ "${{ github.event.schedule }}" = "47 23 * * *" ]; then
+            curl -fsS -X POST "$API_URL/admin/scraping/all-us/run?target=all" \
+              -H "Authorization: Bearer $TOKEN"
+          else
+            curl -fsS -X POST "$API_URL/admin/scraping/all-tn/run?target=all" \
+              -H "Authorization: Bearer $TOKEN"
+          fi

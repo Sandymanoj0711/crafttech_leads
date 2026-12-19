@@ -69,6 +69,19 @@ def _update_progress(db, payload: dict):
     db.commit()
 
 
+US_CITIES_LIST = [
+    "New York, NY", "Los Angeles, CA", "Chicago, IL", "Houston, TX",
+    "Austin, TX", "San Francisco, CA", "Seattle, WA", "Miami, FL",
+    "Boston, MA", "Dallas, TX", "Atlanta, GA", "Denver, CO",
+]
+
+
+def run_full_us_scrape(target: str = "all"):
+    """Background job to scrape all 12 major US cities daily."""
+    for city in US_CITIES_LIST:
+        scrape_district(city, target)
+
+
 def run_full_tn_scrape(target: str = "all"):
     """Background job to scrape all 38 Tamil Nadu districts with real-time progress tracking."""
     db = SessionLocal()
@@ -217,6 +230,19 @@ def _update_progress(db, payload: dict):
     else:
         s.config = {**(s.config or {}), **payload}
     db.commit()
+
+
+US_CITIES_LIST = [
+    "New York, NY", "Los Angeles, CA", "Chicago, IL", "Houston, TX",
+    "Austin, TX", "San Francisco, CA", "Seattle, WA", "Miami, FL",
+    "Boston, MA", "Dallas, TX", "Atlanta, GA", "Denver, CO",
+]
+
+
+def run_full_us_scrape(target: str = "all"):
+    """Background job to scrape all 12 major US cities daily."""
+    for city in US_CITIES_LIST:
+        scrape_district(city, target)
 
 
 def run_full_tn_scrape(target: str = "all"):

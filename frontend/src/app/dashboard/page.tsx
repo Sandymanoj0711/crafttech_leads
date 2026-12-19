@@ -252,7 +252,11 @@ export default function DashboardPage() {
                       {item.phone}
                     </a>
                     <a
-                      href={`https://wa.me/${String(item.phone).replace(/[^0-9]/g, '')}`}
+                      href={`https://wa.me/${String(item.phone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                        item.website
+                          ? `Hi ${item.name}, I'm reaching out from CraftTech. We build modern websites, mobile apps, and CRM solutions. Would you like to explore upgrading your digital presence?`
+                          : `Hi ${item.name}, I'm reaching out from CraftTech. We noticed your business doesn't have a website yet — we'd love to build a fast, modern website to bring you more customers!`
+                      )}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#D1FAE5] text-[#065F46] font-semibold"

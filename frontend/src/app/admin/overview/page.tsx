@@ -20,6 +20,8 @@ import {
   UserPlus,
   Bookmark,
   Sparkles,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 
@@ -56,6 +58,7 @@ const normalizeDistrictName = (d?: string) => {
 
 export default function AdminOverviewPage() {
   const router = useRouter();
+  const [darkMode, setDarkMode] = useState(false);
   const [region, setRegion] = useState<'tn' | 'us'>('tn');
   const [tab, setTab] = useState<Tab>('overview');
   const [colleges, setColleges] = useState<any[]>([]);
@@ -683,7 +686,7 @@ export default function AdminOverviewPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex">
+    <div className={`min-h-screen flex ${darkMode ? 'bg-[#0B1120] text-slate-100' : 'bg-[#F8FAFC] text-[#0F172A]'}`}>
       {/* Desktop Sidebar (Stitch CraftLeads Design System) */}
       <aside className="hidden lg:flex lg:flex-col w-64 bg-white border-r border-slate-200 fixed inset-y-0 left-0 z-20">
         <div className="p-5 border-b border-slate-200 flex items-center gap-3">
@@ -694,7 +697,9 @@ export default function AdminOverviewPage() {
           />
           <div>
             <div className="font-bold text-base text-[#064E3B] leading-tight">CraftLeads</div>
-            <div className="text-[11px] text-slate-500">Tamil Nadu CRM</div>
+            <div className="text-[11px] text-slate-500">
+              {region === 'us' ? 'USA CRM' : 'Tamil Nadu CRM'}
+            </div>
           </div>
         </div>
 
@@ -767,6 +772,14 @@ export default function AdminOverviewPage() {
         <div className="p-3 border-t border-slate-200 space-y-2">
           <button
             type="button"
+            onClick={() => setDarkMode((d) => !d)}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-medium"
+          >
+            {darkMode ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4" />}
+            {darkMode ? 'Light Mode' : 'Dark Mode'}
+          </button>
+          <button
+            type="button"
             disabled={loading}
             onClick={() => loadData(true)}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-medium disabled:opacity-60"
@@ -829,7 +842,9 @@ export default function AdminOverviewPage() {
                 {tab === 'overview' ? 'Dashboard Overview' : tab}
               </h1>
               <p className="text-sm text-slate-500">
-                Live Tamil Nadu leads powered by Serper.dev &amp; OpenStreetMap
+                {region === 'us'
+                  ? 'Live USA leads powered by Google Places, Serper.dev & OpenStreetMap'
+                  : 'Live Tamil Nadu leads powered by Google Places, Serper.dev & OpenStreetMap'}
               </p>
             </div>
           </div>
@@ -1034,19 +1049,38 @@ export default function AdminOverviewPage() {
           {tab === 'scraping' && (
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900">Manual District Scrape</h2>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  {region === 'us' ? 'Manual USA City Scrape' : 'Manual District Scrape'}
+                </h2>
                 <p className="text-sm text-slate-500 mt-0.5">
-                  Scrape any single district manually. Full 38-district Tamil Nadu scraping runs automatically once every day at <strong>12:00 AM IST</strong>.
+                  {region === 'us'
+                    ? 'Scrape any single US city manually. Full 12-city USA scraping runs automatically once every day at 5:17 AM IST.'
+                    : 'Scrape any single district manually. Full 38-district Tamil Nadu scraping runs automatically once every day at 3:17 AM IST.'}
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-[#064E3B] flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  <strong>Auto All-District Scrape:</strong> Daily at 3:17 AM IST (all 38 Tamil Nadu districts)
+                  {region === 'us' ? (
+                    <>
+                      <strong>Auto USA Scrape:</strong> Daily at 5:17 AM IST (all 12 US cities)
+                    </>
+                  ) : (
+                    <>
+                      <strong>Auto All-District Scrape:</strong> Daily at 3:17 AM IST (all 38 Tamil Nadu districts)
+                    </>
+                  )}
                 </span>
-                {tnProgress?.last_updated_at && (
+                {region === 'tn' && tnProgress?.last_updated_at && (
                   <span className="font-mono text-xs text-emerald-800">
-                    Last auto scrape: {new Date(tnProgress.last_updated_at).toLocaleString()} ({tnProgress.status || 'done'})
+                    {tnProgress?.started_at && `Started: ${new Date(tnProgress.started_at).toLocaleString()} · `}
+                    Completed: {new Date(tnProgress.last_updated_at).toLocaleString()} ({tnProgress.status || 'done'})
+                  </span>
+                )}
+                {region === 'us' && regionScrapeRuns.length > 0 && (
+                  <span className="font-mono text-xs text-emerald-800">
+                    Started: {new Date(regionScrapeRuns[regionScrapeRuns.length - 1]?.started_at || regionScrapeRuns[0].started_at).toLocaleString()} ·{' '}
+                    Completed: {new Date(regionScrapeRuns[0]?.finished_at || regionScrapeRuns[0].started_at).toLocaleString()} ({regionScrapeRuns[0].status})
                   </span>
                 )}
               </div>
@@ -1526,17 +1560,23 @@ export default function AdminOverviewPage() {
                           <th className="py-2.5 pr-4">Email / Username</th>
                           <th className="py-2.5 pr-4">Phone</th>
                           <th className="py-2.5 pr-4">Role</th>
+                          <th className="py-2.5 pr-4">Saved Leads</th>
                           <th className="py-2.5 pr-4">Status</th>
                           <th className="py-2.5">Action</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {users.map((u, idx) => (
+                        {users.map((u, idx) => {
+                          const userSavedCount = teamFavourites.filter((f) => f.user_id === u.id).length;
+                          return (
                           <tr key={u.id || idx}>
                             <td className="py-3 pr-4 font-medium text-slate-900">{u.name}</td>
                             <td className="py-3 pr-4 text-slate-600">{u.email}</td>
                             <td className="py-3 pr-4 text-slate-600">{u.phone || '—'}</td>
                             <td className="py-3 pr-4 capitalize">{u.role}</td>
+                            <td className="py-3 pr-4 font-mono text-xs text-[#064E3B] font-semibold">
+                              {userSavedCount}
+                            </td>
                             <td className="py-3 pr-4">
                               <span
                                 className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${u.is_active
@@ -1564,7 +1604,8 @@ export default function AdminOverviewPage() {
                               )}
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -1875,6 +1916,7 @@ export default function AdminOverviewPage() {
                       <option value="Contacted">Contacted</option>
                       <option value="Follow-up Tomorrow">Follow-up Tomorrow</option>
                       <option value="Interested">Interested</option>
+                      <option value="Not Interested">Not Interested</option>
                       <option value="Closed">Closed</option>
                     </select>
                   </div>
@@ -1932,11 +1974,11 @@ export default function AdminOverviewPage() {
                       return (
                         <div
                           key={item.id || idx}
-                          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-4"
+                          className="bg-white text-slate-900 p-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-emerald-500 hover:bg-emerald-50/40 transition flex flex-col justify-between gap-4 overflow-hidden"
                         >
                           <div className="space-y-2.5">
                             <div className="flex items-start justify-between gap-2">
-                              <h3 className="font-semibold text-base leading-snug text-slate-900">
+                              <h3 className="font-semibold text-base leading-snug text-slate-900 break-words min-w-0">
                                 {item.name}
                               </h3>
                               {item.rating && (
@@ -1981,13 +2023,17 @@ export default function AdminOverviewPage() {
                                 <div className="flex items-center gap-2">
                                   <a
                                     href={`tel:${item.phone}`}
-                                    className="inline-flex items-center gap-1 font-mono font-medium text-slate-800 hover:text-[#064E3B]"
+                                    className="inline-flex items-center gap-1.5 font-mono text-sm font-semibold text-[#064E3B] hover:underline"
                                   >
-                                    <Phone className="w-3.5 h-3.5 text-[#064E3B]" />
+                                    <Phone className="w-4 h-4 text-[#064E3B]" />
                                     {item.phone}
                                   </a>
                                   <a
-                                    href={`https://wa.me/${String(item.phone).replace(/[^0-9]/g, '')}`}
+                                    href={`https://wa.me/${String(item.phone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                                      item.website
+                                        ? `Hi ${item.name}, I'm reaching out from CraftTech. We build modern websites, mobile apps, and CRM solutions. Would you like to explore upgrading your digital presence?`
+                                        : `Hi ${item.name}, I'm reaching out from CraftTech. We noticed your business doesn't have a website yet — we'd love to build a fast, modern website to bring you more customers!`
+                                    )}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#D1FAE5] hover:bg-emerald-200 text-[#065F46] font-semibold"
@@ -2077,19 +2123,20 @@ export default function AdminOverviewPage() {
                                   <select
                                     aria-label="Contact status"
                                     value={meta.status || 'Not Contacted'}
-                                    onChange={(e) => updateLeadMeta(leadKey, { status: e.target.value })}
+                                    onChange={(e) => updateLeadMeta(leadKey, { status: e.target.value }, item, tab === 'colleges' ? 'college' : 'business')}
                                     className="w-full px-2 py-1 text-xs rounded-lg border border-slate-200 bg-slate-50 font-medium text-slate-700"
                                   >
                                     <option value="Not Contacted">Not Contacted</option>
                                     <option value="Contacted">Contacted</option>
                                     <option value="Follow-up Tomorrow">Follow-up Tomorrow</option>
                                     <option value="Interested">Interested</option>
+                                    <option value="Not Interested">Not Interested</option>
                                     <option value="Closed">Closed</option>
                                   </select>
                                   <input
                                     type="text"
                                     value={meta.note || ''}
-                                    onChange={(e) => updateLeadMeta(leadKey, { note: e.target.value })}
+                                    onChange={(e) => updateLeadMeta(leadKey, { note: e.target.value }, item, tab === 'colleges' ? 'college' : 'business')}
                                     placeholder="Add custom note (e.g. call principal tomorrow)..."
                                     className="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-[#064E3B]"
                                   />

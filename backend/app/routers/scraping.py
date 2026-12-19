@@ -7,7 +7,7 @@ from app.deps import get_current_user, limiter, require_admin
 from app.models.scrape_run import ScrapeRun, SystemSetting
 from app.models.user import User
 from app.services.activity_service import log_activity
-from app.tasks.scrape_tasks import run_full_tn_scrape, scrape_district
+from app.tasks.scrape_tasks import run_full_tn_scrape, run_full_us_scrape, scrape_district
 
 router = APIRouter(tags=["scraping"])
 
@@ -90,6 +90,19 @@ def cancel_active_scrapes(
     db.commit()
     log_activity(db, admin, "cancel_scrape", "scraping", None, {"cancelled": len(running_runs)}, request)
     return {"message": f"Cancelled {len(running_runs)} active scrape(s)."}
+
+
+@router.post("/admin/scraping/all-us/run")
+def admin_run_all_us_cities(
+    background_tasks: BackgroundTasks,
+    request: Request,
+    target: str = "all",
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    background_tasks.add_task(run_full_us_scrape, target)
+    log_activity(db, admin, "refresh", "all_us", target, {"by": "admin"}, request)
+    return {"message": f"Started full 12-city USA {target} scrape in background."}
 
 
 @router.post("/admin/scraping/all-tn/run")
