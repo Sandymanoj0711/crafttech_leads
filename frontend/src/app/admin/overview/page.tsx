@@ -756,7 +756,7 @@ export default function AdminOverviewPage() {
   ];
 
   return (
-    <div className={`min-h-screen flex ${darkMode ? 'bg-[#0B1120] text-slate-100' : 'bg-[#F8FAFC] text-[#0F172A]'}`}>
+    <div className={`min-h-screen flex ${darkMode ? 'dark-theme bg-[#0B1120] text-slate-100' : 'bg-[#F8FAFC] text-[#0F172A]'}`}>
       {/* Desktop Sidebar (Stitch CraftLeads Design System) */}
       <aside className="hidden lg:flex lg:flex-col w-64 bg-white border-r border-slate-200 fixed inset-y-0 left-0 z-20">
         <div className="p-5 border-b border-slate-200 flex items-center gap-3">
