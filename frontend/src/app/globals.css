@@ -73,3 +73,43 @@ body {
 .dark-theme .text-red-700 {
   color: #FCA5A5 !important;
 }
+
+/* Complete Stitch Night Mode surface, container, and semantic overrides */
+.dark-theme .bg-emerald-50,
+.dark-theme .bg-emerald-50\/60,
+.dark-theme .bg-teal-50 {
+  background-color: rgba(6, 78, 59, 0.35) !important;
+  border-color: #065F46 !important;
+}
+
+.dark-theme .bg-amber-50 {
+  background-color: rgba(120, 53, 15, 0.35) !important;
+  border-color: #92400E !important;
+}
+
+.dark-theme .text-amber-800,
+.dark-theme .text-amber-900,
+.dark-theme .text-amber-700 {
+  color: #FDE68A !important;
+}
+
+.dark-theme .bg-slate-200,
+.dark-theme .bg-slate-200\/80 {
+  background-color: #334155 !important;
+  color: #E2E8F0 !important;
+}
+
+.dark-theme .border-emerald-200,
+.dark-theme .border-emerald-300 {
+  border-color: #065F46 !important;
+}
+
+.dark-theme .border-amber-200,
+.dark-theme .border-amber-300 {
+  border-color: #92400E !important;
+}
+
+.dark-theme .hover\:bg-slate-50:hover,
+.dark-theme .hover\:bg-white\/70:hover {
+  background-color: #334155 !important;
+}

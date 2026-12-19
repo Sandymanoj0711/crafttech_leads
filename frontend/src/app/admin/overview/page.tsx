@@ -776,8 +776,8 @@ export default function AdminOverviewPage() {
           <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 text-[11px] font-semibold">
             {(Object.keys(REGION_META) as RegionKey[]).map((rk) => {
               const totalInRegion =
-                colleges.filter((c) => getRegionForDistrict(c.district) === rk).length +
-                businesses.filter((b) => getRegionForDistrict(b.district) === rk).length;
+                colleges.filter((c) => getLeadRegion(c) === rk).length +
+                businesses.filter((b) => getLeadRegion(b) === rk).length;
               return (
                 <button
                   key={rk}

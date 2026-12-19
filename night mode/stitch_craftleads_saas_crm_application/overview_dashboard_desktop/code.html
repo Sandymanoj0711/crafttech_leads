@@ -1,0 +1,458 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overview Dashboard — CraftLeads by CraftTech</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'emerald-primary': '#064E3B',
+        'mint-accent': '#10B981',
+        'amber-opportunity': '#F59E0B',
+        'no-website-red': '#EF4444',
+        'light-primary': '#064E3B',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D1FAE5',
+        'light-on-primary-container': '#064E3B',
+        'light-secondary': '#059669',
+        'light-on-secondary': '#1C1C1C',
+        'light-secondary-container': '#ECFDF5',
+        'light-on-secondary-container': '#064E3B',
+        'light-tertiary': '#B45309',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#991B1B',
+        'light-surface': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-variant': '#475569',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F9',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#E2E8F0',
+        'light-outline': '#CBD5E1',
+        'light-outline-variant': '#E2E8F0',
+        'dark-primary': '#10B981',
+        'dark-on-primary': '#022C22',
+        'dark-primary-container': '#064E3B',
+        'dark-on-primary-container': '#D1FAE5',
+        'dark-secondary': '#34D399',
+        'dark-on-secondary': '#022C22',
+        'dark-secondary-container': '#065F46',
+        'dark-on-secondary-container': '#ECFDF5',
+        'dark-tertiary': '#F59E0B',
+        'dark-on-tertiary': '#2A1700',
+        'dark-tertiary-container': '#78350F',
+        'dark-on-tertiary-container': '#FEF3C7',
+        'dark-error': '#F87171',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-surface': '#0B1120',
+        'dark-on-surface': '#F8FAFC',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-surface-container-lowest': '#0F172A',
+        'dark-surface-container-low': '#1E293B',
+        'dark-surface-container': '#1E293B',
+        'dark-surface-container-high': '#334155',
+        'dark-outline': '#334155',
+        'dark-outline-variant': '#1E293B',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Geist Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Fixed Left Sidebar -->
+    <aside class="hidden lg:flex w-[260px] shrink-0 min-h-[1024px] bg-light-surface-container dark:bg-dark-surface-container border-r border-light-outline-variant dark:border-dark-outline flex-col justify-between p-gutter-lg sticky top-0 self-start" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-xl">
+        <!-- Brand Logo -->
+        <div class="flex items-center gap-gutter-md px-gutter-xs">
+          <div class="w-9 h-9 rounded-md bg-emerald-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">hub</span>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">CraftLeads</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">by CraftTech</span>
+          </div>
+        </div>
+
+        <!-- 11-Region Switcher -->
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="region-select" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant px-gutter-xs">Active Region</label>
+          <select id="region-select" class="w-full rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface font-label text-label-md px-gutter-md py-gutter-sm focus:border-mint-accent focus:ring-1 focus:ring-mint-accent">
+            <option selected>Tamil Nadu</option>
+            <option>USA</option>
+            <option>Pondicherry</option>
+            <option>Kerala</option>
+            <option>Kanyakumari</option>
+            <option>Andaman</option>
+            <option>Singapore</option>
+            <option>Malaysia</option>
+            <option>Sri Lanka</option>
+            <option>UAE</option>
+            <option>BLR/MUM</option>
+          </select>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav aria-label="Primary navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../overview-desktop/OverviewDesktop.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg">Overview</span>
+          </a>
+          <a href="../directory-desktop/DirectoryDesktop.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">storefront</span>
+            <span data-design-text-token="label-lg">Directory</span>
+          </a>
+          <a href="../favorites-desktop/FavoritesDesktop.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bookmark</span>
+            <span data-design-text-token="label-lg">Favorites</span>
+          </a>
+          <a href="../scraping-desktop/ScrapingDesktop.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">radar</span>
+            <span data-design-text-token="label-lg">Scraping</span>
+          </a>
+          <a href="../users-desktop/UsersDesktop.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">group</span>
+            <span data-design-text-token="label-lg">Users</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom Sidebar Utilities -->
+      <div class="flex flex-col gap-gutter-sm pt-gutter-lg border-t border-light-outline-variant dark:border-dark-outline">
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <button type="button" onclick="toggleTheme()" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-sm rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:border-mint-accent transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">dark_mode</span>
+            <span data-design-text-token="label-md">Theme</span>
+          </button>
+          <button type="button" onclick="location.reload()" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-sm rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:border-mint-accent transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">refresh</span>
+            <span data-design-text-token="label-md">Refresh</span>
+          </button>
+        </div>
+        <a href="../login-desktop/LoginDesktop.html" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-md hover:bg-light-error hover:text-light-on-error transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">logout</span>
+          <span data-design-text-token="label-md">Logout</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 min-w-0 p-page-margin max-w-[1440px] flex flex-col gap-gutter-xl">
+      <header class="flex flex-wrap items-center justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Overview Dashboard</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Tamil Nadu territory snapshot · Updated 19 Dec 2026, 05:45 AM</p>
+        </div>
+        <a href="../directory-desktop/DirectoryDesktop.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="shrink-0 inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:bg-light-secondary dark:hover:bg-dark-secondary transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">explore</span>
+          <span data-design-text-token="label-lg">Open Directory</span>
+        </a>
+      </header>
+
+      <!-- 4 KPI Cards -->
+      <section aria-label="Key metrics" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-lg items-stretch">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline rounded-md p-gutter-xl flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-center justify-between">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Total Colleges</span>
+            <span class="material-symbols-outlined text-light-primary dark:text-dark-primary text-headline-md" aria-hidden="true">school</span>
+          </header>
+          <div class="flex items-baseline justify-between gap-gutter-sm">
+            <span data-design-text-token="display-md" class="font-headline text-display-md text-light-on-surface dark:text-dark-on-surface tabular-nums">1,482</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">+48 today</span>
+          </div>
+        </article>
+
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline rounded-md p-gutter-xl flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-center justify-between">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Total Businesses</span>
+            <span class="material-symbols-outlined text-mint-accent text-headline-md" aria-hidden="true">business_center</span>
+          </header>
+          <div class="flex items-baseline justify-between gap-gutter-sm">
+            <span data-design-text-token="display-md" class="font-headline text-display-md text-light-on-surface dark:text-dark-on-surface tabular-nums">6,940</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">+192 today</span>
+          </div>
+        </article>
+
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-tertiary-container dark:bg-dark-tertiary-container border border-amber-opportunity rounded-md p-gutter-xl flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-center justify-between">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-tertiary-container dark:text-dark-on-tertiary-container">Leads Without Website</span>
+            <span class="material-symbols-outlined text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-headline-md" aria-hidden="true" data-original-icon="language_off">circle</span>
+          </header>
+          <div class="flex items-baseline justify-between gap-gutter-sm">
+            <span data-design-text-token="display-md" class="font-headline text-display-md text-light-on-tertiary-container dark:text-dark-on-tertiary-container tabular-nums">2,318</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container">27.5% pitchable</span>
+          </div>
+        </article>
+
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline rounded-md p-gutter-xl flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-center justify-between">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Team Users</span>
+            <span class="material-symbols-outlined text-light-primary dark:text-dark-primary text-headline-md" aria-hidden="true">group</span>
+          </header>
+          <div class="flex items-baseline justify-between gap-gutter-sm">
+            <span data-design-text-token="display-md" class="font-headline text-display-md text-light-on-surface dark:text-dark-on-surface tabular-nums">18</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface">16 Active</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- 2 Bar Charts -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+        <!-- Chart 1: College Streams & Management -->
+        <article class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline rounded-md p-gutter-xl flex flex-col gap-gutter-lg">
+          <header class="flex items-center justify-between">
+            <div>
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">College Streams &amp; Management</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Distribution across 1,482 institutions</p>
+            </div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary dark:text-dark-primary">Tamil Nadu</span>
+          </header>
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex justify-between text-body-sm">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Engineering &amp; Tech (Private)</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">518</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full bg-light-primary dark:bg-dark-primary rounded-full" style="width: 78%;"></div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex justify-between text-body-sm">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Arts &amp; Science (Autonomous)</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">412</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full bg-mint-accent rounded-full" style="width: 62%;"></div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex justify-between text-body-sm">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Polytechnic &amp; Diploma (Aided)</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">284</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full bg-light-primary dark:bg-dark-primary rounded-full" style="width: 44%;"></div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex justify-between text-body-sm">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Medical &amp; Allied Health (Govt)</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">168</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full bg-amber-opportunity rounded-full" style="width: 28%;"></div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex justify-between text-body-sm">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Management &amp; MBA</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">100</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full bg-mint-accent rounded-full" style="width: 18%;"></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Chart 2: Top Districts -->
+        <article class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline rounded-md p-gutter-xl flex flex-col gap-gutter-lg">
+          <header class="flex items-center justify-between">
+            <div>
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">Top Districts</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Combined colleges &amp; businesses by volume</p>
+            </div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Top 5</span>
+          </header>
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex justify-between text-body-sm">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Chennai</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">2,140</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full bg-light-primary dark:bg-dark-primary rounded-full" style="width: 90%;"></div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex justify-between text-body-sm">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Coimbatore</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">1,685</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full bg-mint-accent rounded-full" style="width: 72%;"></div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex justify-between text-body-sm">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Madurai</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">1,120</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full bg-light-primary dark:bg-dark-primary rounded-full" style="width: 54%;"></div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex justify-between text-body-sm">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Tiruchirappalli</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">890</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full bg-mint-accent rounded-full" style="width: 42%;"></div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex justify-between text-body-sm">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Salem</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">745</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full bg-amber-opportunity rounded-full" style="width: 34%;"></div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Latest District Scrapes List -->
+      <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline rounded-md p-gutter-xl flex flex-col gap-gutter-lg">
+        <header class="flex items-center justify-between">
+          <div>
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">Latest District Scrapes</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Automated &amp; manual batch completions</p>
+          </div>
+          <a href="../scraping-desktop/ScrapingDesktop.html" data-design-text-token="label-md" class="font-label text-label-md text-light-primary dark:text-dark-primary hover:underline">View Scraping Console</a>
+        </header>
+
+        <div class="divide-y divide-light-outline-variant dark:divide-dark-outline">
+          <div class="py-gutter-md flex items-center justify-between gap-gutter-lg">
+            <div class="flex items-center gap-gutter-md">
+              <span class="w-2.5 h-2.5 rounded-full bg-mint-accent shrink-0"></span>
+              <div>
+                <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Chennai · Colleges &amp; Businesses</p>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">19 Dec 2026, 05:30 AM</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-gutter-md">
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">+142 leads</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Completed</span>
+            </div>
+          </div>
+
+          <div class="py-gutter-md flex items-center justify-between gap-gutter-lg">
+            <div class="flex items-center gap-gutter-md">
+              <span class="w-2.5 h-2.5 rounded-full bg-mint-accent shrink-0"></span>
+              <div>
+                <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Coimbatore · Businesses Only</p>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">19 Dec 2026, 04:12 AM</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-gutter-md">
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">+98 leads</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Completed</span>
+            </div>
+          </div>
+
+          <div class="py-gutter-md flex items-center justify-between gap-gutter-lg">
+            <div class="flex items-center gap-gutter-md">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-opportunity shrink-0"></span>
+              <div>
+                <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Madurai · Colleges Only</p>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">18 Dec 2026, 11:40 PM</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-gutter-md">
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">+34 leads</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container">18 No Website</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('craftleads-theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light'); } catch (e) {}
+    }
+    try {
+      if (localStorage.getItem('craftleads-theme') === 'light') document.documentElement.classList.remove('dark');
+    } catch (e) {}
+  </script>
+
+
+</body></html>
