@@ -10,7 +10,7 @@ jobs:
   trigger-all-regions:
     runs-on: ubuntu-latest
     steps:
-      - name: Wake API and trigger all 11 regions scrape
+      - name: Wake API and scrape each region reliably
         env:
           API_URL: https://craftleads-api.onrender.com
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
@@ -22,5 +22,10 @@ jobs:
             -H "Content-Type: application/json" \
             -d "{\"email\":\"${ADMIN_EMAIL:-admin@crafttech.in}\",\"password\":\"${ADMIN_PASSWORD:-ChangeMe123!}\",\"login_type\":\"admin\"}" \
             | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
-          curl -fsS -X POST "$API_URL/admin/scraping/all-regions/run?target=all" \
-            -H "Authorization: Bearer $TOKEN"
+          # Scrape smaller/newer regions first so Render never times out before reaching them
+          for REG in py kk an sg ae in_metro lk my kl; do
+            echo "Triggering region: $REG"
+            curl -fsS -X POST "$API_URL/admin/scraping/region/$REG/run?target=all" \
+              -H "Authorization: Bearer $TOKEN" || true
+            sleep 90
+          done

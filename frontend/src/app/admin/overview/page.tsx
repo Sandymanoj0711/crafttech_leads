@@ -144,7 +144,8 @@ export default function AdminOverviewPage() {
   // Shared filter state
   const [search, setSearch] = useState('');
   const [districtFilter, setDistrictFilter] = useState('all');
-  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
+  const [catDropdownOpen, setCatDropdownOpen] = useState(false);
   const [websiteFilter, setWebsiteFilter] = useState<WebsiteFilter>('all');
   const [hasPhoneOnly, setHasPhoneOnly] = useState(false);
   const [onlyNew, setOnlyNew] = useState(false);
@@ -190,7 +191,7 @@ export default function AdminOverviewPage() {
   const resetFilters = () => {
     setSearch('');
     setDistrictFilter('all');
-    setCategoryFilter('all');
+    setCategoryFilter([]);
     setWebsiteFilter('all');
     setHasPhoneOnly(false);
     setOnlyNew(false);
@@ -654,10 +655,10 @@ export default function AdminOverviewPage() {
 
   const websiteCounts = useMemo(() => {
     const base =
-      categoryFilter === 'all'
+      categoryFilter.length === 0
         ? districtScopedList
-        : districtScopedList.filter(
-          (item) => (item.category || item.college_type || item.business_size || '') === categoryFilter
+        : districtScopedList.filter((item) =>
+          categoryFilter.includes(item.category || item.college_type || item.business_size || '')
         );
     const noWeb = base.filter((i) => !i.website).length;
     const hasWeb = base.length - noWeb;
@@ -676,7 +677,7 @@ export default function AdminOverviewPage() {
       const meta = leadMeta[getLeadKey(item, kind)] || {};
       const statusVal = meta.status || 'Not Contacted';
       if (districtFilter !== 'all' && normalizeDistrictName(item.district) !== districtFilter) return false;
-      if (categoryFilter !== 'all' && cat !== categoryFilter) return false;
+      if (categoryFilter.length > 0 && !categoryFilter.includes(cat)) return false;
       if (websiteFilter === 'no_website' && item.website) return false;
       if (websiteFilter === 'has_website' && !item.website) return false;
       if (hasPhoneOnly && !item.phone) return false;
@@ -1942,7 +1943,7 @@ export default function AdminOverviewPage() {
                     value={districtFilter}
                     onChange={(e) => {
                       setDistrictFilter(e.target.value);
-                      setCategoryFilter('all');
+                      setCategoryFilter([]);
                       setVisibleCount(24);
                     }}
                     className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white"
@@ -1954,22 +1955,64 @@ export default function AdminOverviewPage() {
                       </option>
                     ))}
                   </select>
-                  <select
-                    aria-label="Filter by category"
-                    value={categoryFilter}
-                    onChange={(e) => {
-                      setCategoryFilter(e.target.value);
-                      setVisibleCount(24);
-                    }}
-                    className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white"
-                  >
-                    <option value="all">All Categories ({districtScopedList.length})</option>
-                    {categoryOptions.map((c) => (
-                      <option key={c} value={c}>
-                        {c} ({categoryCounts.get(c) || 0})
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setCatDropdownOpen((v) => !v)}
+                      className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white flex items-center gap-2 whitespace-nowrap"
+                    >
+                      <span>
+                        {categoryFilter.length === 0
+                          ? `All Categories (${districtScopedList.length})`
+                          : `${categoryFilter.length} Categor${categoryFilter.length === 1 ? 'y' : 'ies'} Selected`}
+                      </span>
+                      <span className="text-xs text-slate-400">▾</span>
+                    </button>
+                    {catDropdownOpen && (
+                      <div className="absolute left-0 mt-1 w-64 max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-30 p-2 space-y-1">
+                        <div className="flex items-center justify-between px-2 py-1 border-b border-slate-100 mb-1">
+                          <span className="text-xs font-semibold text-slate-500">Select 1 or more</span>
+                          {categoryFilter.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCategoryFilter([]);
+                                setVisibleCount(24);
+                              }}
+                              className="text-xs text-emerald-700 font-semibold hover:underline"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                        {categoryOptions.map((c) => {
+                          const checked = categoryFilter.includes(c);
+                          return (
+                            <label
+                              key={c}
+                              className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs"
+                            >
+                              <span className="flex items-center gap-2 truncate">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => {
+                                    setCategoryFilter((prev) =>
+                                      prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]
+                                    );
+                                    setVisibleCount(24);
+                                  }}
+                                  className="rounded border-slate-300 text-emerald-700"
+                                />
+                                <span className="truncate">{c}</span>
+                              </span>
+                              <span className="text-[11px] font-mono text-slate-400">{categoryCounts.get(c) || 0}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                   <select
                     aria-label="Filter by website"
                     value={websiteFilter}
