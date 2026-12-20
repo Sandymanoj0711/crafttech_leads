@@ -30,17 +30,34 @@ BROWSER_HEADERS = {
 }
 
 
+PREFERRED_EMAIL_PREFIXES = (
+    "contact@", "info@", "support@", "hello@", "sales@",
+    "admissions@", "enquiry@", "office@", "admin@", "help@",
+)
+
+
 def _pick_valid_email(html: str) -> str | None:
     snippet = html[:150000]
+    found: list[str] = []
+    seen: set[str] = set()
     for pattern in (MAILTO_RE, EMAIL_RE):
         for match in pattern.findall(snippet):
             low = match.lower()
+            if low in seen:
+                continue
             if any(low.endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js")):
                 continue
             if any(dom in low for dom in IGNORE_EMAIL_DOMAINS):
                 continue
-            return match[:250]
-    return None
+            seen.add(low)
+            found.append(match[:250])
+    if not found:
+        return None
+    for prefix in PREFERRED_EMAIL_PREFIXES:
+        for email in found:
+            if email.lower().startswith(prefix):
+                return email
+    return found[0]
 
 
 def _extract_email_from_website(url: str | None) -> str | None:
@@ -277,17 +294,34 @@ BROWSER_HEADERS = {
 }
 
 
+PREFERRED_EMAIL_PREFIXES = (
+    "contact@", "info@", "support@", "hello@", "sales@",
+    "admissions@", "enquiry@", "office@", "admin@", "help@",
+)
+
+
 def _pick_valid_email(html: str) -> str | None:
     snippet = html[:150000]
+    found: list[str] = []
+    seen: set[str] = set()
     for pattern in (MAILTO_RE, EMAIL_RE):
         for match in pattern.findall(snippet):
             low = match.lower()
+            if low in seen:
+                continue
             if any(low.endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js")):
                 continue
             if any(dom in low for dom in IGNORE_EMAIL_DOMAINS):
                 continue
-            return match[:250]
-    return None
+            seen.add(low)
+            found.append(match[:250])
+    if not found:
+        return None
+    for prefix in PREFERRED_EMAIL_PREFIXES:
+        for email in found:
+            if email.lower().startswith(prefix):
+                return email
+    return found[0]
 
 
 def _extract_email_from_website(url: str | None) -> str | None:
