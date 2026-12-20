@@ -148,6 +148,8 @@ export default function AdminOverviewPage() {
   const [catDropdownOpen, setCatDropdownOpen] = useState(false);
   const [websiteFilter, setWebsiteFilter] = useState<WebsiteFilter>('all');
   const [hasPhoneOnly, setHasPhoneOnly] = useState(false);
+  const [hasEmailOnly, setHasEmailOnly] = useState(false);
+  const [selectedLead, setSelectedLead] = useState<{ item: any; kind: 'college' | 'business' } | null>(null);
   const [onlyNew, setOnlyNew] = useState(false);
   const [onlyNoted, setOnlyNoted] = useState(false);
   const [crmStatusFilter, setCrmStatusFilter] = useState('all');
@@ -194,6 +196,7 @@ export default function AdminOverviewPage() {
     setCategoryFilter([]);
     setWebsiteFilter('all');
     setHasPhoneOnly(false);
+    setHasEmailOnly(false);
     setOnlyNew(false);
     setOnlyNoted(false);
     setCrmStatusFilter('all');
@@ -663,10 +666,11 @@ export default function AdminOverviewPage() {
     const noWeb = base.filter((i) => !i.website).length;
     const hasWeb = base.length - noWeb;
     const hasPhone = base.filter((i) => !!i.phone).length;
+    const hasEmail = base.filter((i) => !!i.email).length;
     const newCount = base.filter((i) => isRecentLead(i)).length;
     const kind = tab === 'colleges' ? 'college' : 'business';
     const notedCount = base.filter((i) => !!(leadMeta[getLeadKey(i, kind)]?.note || '').trim()).length;
-    return { all: base.length, noWeb, hasWeb, hasPhone, newCount, notedCount };
+    return { all: base.length, noWeb, hasWeb, hasPhone, hasEmail, newCount, notedCount };
   }, [districtScopedList, categoryFilter, tab, leadMeta]);
 
   const filteredList = useMemo(() => {
@@ -681,6 +685,7 @@ export default function AdminOverviewPage() {
       if (websiteFilter === 'no_website' && item.website) return false;
       if (websiteFilter === 'has_website' && !item.website) return false;
       if (hasPhoneOnly && !item.phone) return false;
+      if (hasEmailOnly && !item.email) return false;
       if (onlyNew && !isRecentLead(item)) return false;
       if (onlyNoted && !(meta.note || '').trim()) return false;
       if (crmStatusFilter !== 'all' && statusVal !== crmStatusFilter) return false;
@@ -690,7 +695,7 @@ export default function AdminOverviewPage() {
       }
       return true;
     });
-  }, [activeList, search, districtFilter, categoryFilter, websiteFilter, hasPhoneOnly, onlyNew, onlyNoted, crmStatusFilter, leadMeta, tab]);
+  }, [activeList, search, districtFilter, categoryFilter, websiteFilter, hasPhoneOnly, hasEmailOnly, onlyNew, onlyNoted, crmStatusFilter, leadMeta, tab]);
 
   const latestScrapeRuns = useMemo(
     () => Array.from(new Map(scrapeRuns.map((run) => [run.district, run])).values()).slice(0, 15),
@@ -2039,6 +2044,15 @@ export default function AdminOverviewPage() {
                       />
                       Has Phone Number Only ({websiteCounts.hasPhone})
                     </label>
+                    <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={hasEmailOnly}
+                        onChange={(e) => setHasEmailOnly(e.target.checked)}
+                        className="rounded border-slate-300"
+                      />
+                      Has Email Only ({websiteCounts.hasEmail})
+                    </label>
                     <label className="flex items-center gap-2 cursor-pointer text-emerald-800 font-medium">
                       <input
                         type="checkbox"
@@ -2302,13 +2316,20 @@ export default function AdminOverviewPage() {
                                     <option value="Not Interested">Not Interested</option>
                                     <option value="Closed">Closed</option>
                                   </select>
-                                  <input
-                                    type="text"
+                                  <textarea
+                                    rows={2}
                                     value={meta.note || ''}
                                     onChange={(e) => updateLeadMeta(leadKey, { note: e.target.value }, item, tab === 'colleges' ? 'college' : 'business')}
                                     placeholder="Add custom note (e.g. call principal tomorrow)..."
-                                    className="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-[#064E3B]"
+                                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-[#064E3B] resize-y"
                                   />
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedLead({ item, kind: tab === 'colleges' ? 'college' : 'business' })}
+                                    className="text-[11px] font-semibold text-[#064E3B] hover:underline self-start"
+                                  >
+                                    Expand Lead &amp; Full Notes
+                                  </button>
                                 </div>
                               );
                             })()}
@@ -2358,6 +2379,82 @@ export default function AdminOverviewPage() {
           );
         })}
       </nav>
+
+      {selectedLead && (() => {
+        const { item, kind } = selectedLead;
+        const leadKey = getLeadKey(item, kind);
+        const meta = leadMeta[leadKey] || { status: 'Not Contacted', note: '' };
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+            onClick={() => setSelectedLead(null)}
+          >
+            <div
+              className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-bold text-[#0F172A]">{item.name}</h2>
+                  <p className="text-sm text-slate-500 mt-0.5">
+                    {item.category || item.college_type || item.business_size || kind} · {item.district || 'N/A'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedLead(null)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200"
+                >
+                  Close
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div><span className="font-semibold">Phone:</span> {item.phone || 'N/A'}</div>
+                <div><span className="font-semibold">Email:</span> {item.email || 'N/A'}</div>
+                <div className="sm:col-span-2"><span className="font-semibold">Address:</span> {item.address || 'N/A'}</div>
+                <div className="sm:col-span-2">
+                  <span className="font-semibold">Website:</span>{' '}
+                  {item.website ? (
+                    <a href={item.website} target="_blank" rel="noreferrer" className="text-[#064E3B] underline break-all">
+                      {item.website}
+                    </a>
+                  ) : (
+                    <span className="text-red-600 font-medium">No Website (Opportunity)</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-slate-600">Contact Status</label>
+                <select
+                  value={meta.status || 'Not Contacted'}
+                  onChange={(e) => updateLeadMeta(leadKey, { status: e.target.value }, item, kind)}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white"
+                >
+                  <option value="Not Contacted">Not Contacted</option>
+                  <option value="Contacted">Contacted</option>
+                  <option value="Follow-up Tomorrow">Follow-up Tomorrow</option>
+                  <option value="Interested">Interested</option>
+                  <option value="Not Interested">Not Interested</option>
+                  <option value="Closed">Closed</option>
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-slate-600">Full Custom Notes</label>
+                <textarea
+                  rows={5}
+                  value={meta.note || ''}
+                  onChange={(e) => updateLeadMeta(leadKey, { note: e.target.value }, item, kind)}
+                  placeholder="Write detailed notes, follow-up dates, decision maker name..."
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#064E3B]"
+                />
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
