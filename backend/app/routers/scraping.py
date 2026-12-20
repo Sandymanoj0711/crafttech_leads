@@ -37,7 +37,7 @@ def get_districts_for_region(region: str) -> list[str]:
         "in_metro": sorted(METRO_HUBS),
     }
     return region_map.get(region.lower(), [])
-from app.tasks.scrape_tasks import run_full_tn_scrape, run_full_us_scrape, scrape_district
+from app.tasks.scrape_tasks import enrich_missing_emails, run_full_tn_scrape, run_full_us_scrape, scrape_district
 
 router = APIRouter(tags=["scraping"])
 
@@ -171,6 +171,24 @@ def admin_run_all_major_districts(
         background_tasks.add_task(scrape_district, d, target)
     log_activity(db, admin, "refresh", "all_districts", f"major_tn:{target}", {"by": "admin"}, request)
     return {"message": f"Started live {target} scrape for {len(MAJOR_TN_DISTRICTS)} major Tamil Nadu districts."}
+
+
+@router.post("/admin/scraping/region/{region}/enrich-emails")
+def admin_enrich_region_emails(
+    region: str,
+    background_tasks: BackgroundTasks,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    districts = get_districts_for_region(region)
+    if not districts:
+        raise HTTPException(status_code=404, detail=f"Unknown region: {region}")
+    background_tasks.add_task(enrich_missing_emails, districts, 300)
+    log_activity(db, admin, "enrich_emails", f"region_{region}", None, {"by": "admin"}, request)
+    return {
+        "message": f"Started background email extraction for up to 600 websites in {region.upper()}. Click Refresh Data in ~30 seconds."
+    }
 
 
 @router.post("/admin/scraping/all-regions/run")

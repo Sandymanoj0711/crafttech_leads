@@ -1479,6 +1479,29 @@ export default function AdminOverviewPage() {
                 >
                   {scrapingBusy ? 'Working...' : safeCooldown > 0 ? `Wait ${safeCooldown}s` : 'Scrape All 11 Regions'}
                 </button>
+                <button
+                  type="button"
+                  disabled={scrapingBusy}
+                  onClick={async () => {
+                    if (scrapingBusy) return;
+                    setScrapingBusy(true);
+                    setStatusMsg('');
+                    try {
+                      const data = await apiFetch<{ message?: string }>(`/admin/scraping/region/${region}/enrich-emails`, {
+                        method: 'POST',
+                      });
+                      setStatusMsg(data.message || `Extracting website emails for ${REGION_META[region].label}...`);
+                      setTimeout(() => loadData(true), 30000);
+                    } catch (err: any) {
+                      setStatusMsg(err?.message || 'Failed to start email extraction');
+                    } finally {
+                      setScrapingBusy(false);
+                    }
+                  }}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-sky-700 text-white rounded-xl text-sm font-semibold hover:bg-sky-600 disabled:opacity-50"
+                >
+                  {scrapingBusy ? 'Working...' : `Extract Emails (${REGION_META[region].label})`}
+                </button>
                 {(scrapeRuns.some((r) => r.status === 'running') || tnProgress?.status === 'running') && (
                   <button
                     type="button"

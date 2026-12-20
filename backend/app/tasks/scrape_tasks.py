@@ -16,30 +16,88 @@ from app.services.scrapers.tn_districts import (
 from app.tasks.celery_app import celery_app
 
 
+MAILTO_RE = re.compile(r"mailto:([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})", re.I)
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
-IGNORE_EMAIL_DOMAINS = ("example.com", "sentry.io", "wixpress.com", "domain.com", "email.com")
+IGNORE_EMAIL_DOMAINS = (
+    "example.com", "sentry.io", "wixpress.com", "domain.com", "email.com",
+    "yoursite.com", "yourdomain.com", "w3.org", "schema.org", "googleapis.com",
+)
+BROWSER_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    )
+}
+
+
+def _pick_valid_email(html: str) -> str | None:
+    snippet = html[:150000]
+    for pattern in (MAILTO_RE, EMAIL_RE):
+        for match in pattern.findall(snippet):
+            low = match.lower()
+            if any(low.endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js")):
+                continue
+            if any(dom in low for dom in IGNORE_EMAIL_DOMAINS):
+                continue
+            return match[:250]
+    return None
 
 
 def _extract_email_from_website(url: str | None) -> str | None:
-    """Best-effort, fast (3s) extraction of a public contact email from a website homepage."""
+    """Extract a public contact email from homepage or /contact pages."""
     if not url:
         return None
-    target_url = url if url.startswith(("http://", "https://")) else f"https://{url}"
+    target_url = url.strip()
+    if not target_url.startswith(("http://", "https://")):
+        target_url = f"https://{target_url}"
+    base = target_url.rstrip("/")
+    candidates = [target_url, f"{base}/contact", f"{base}/contact-us"]
     try:
-        with httpx.Client(timeout=3.0, follow_redirects=True) as client:
-            resp = client.get(target_url, headers={"User-Agent": "CraftLeadsBot/1.0"})
-            if resp.status_code >= 400:
-                return None
-            for match in EMAIL_RE.findall(resp.text[:100000]):
-                low = match.lower()
-                if any(low.endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js")):
+        with httpx.Client(timeout=3.0, follow_redirects=True, headers=BROWSER_HEADERS) as client:
+            for page_url in candidates:
+                try:
+                    resp = client.get(page_url)
+                    if resp.status_code >= 400:
+                        continue
+                    found = _pick_valid_email(resp.text)
+                    if found:
+                        return found
+                except Exception:
                     continue
-                if any(dom in low for dom in IGNORE_EMAIL_DOMAINS):
-                    continue
-                return match[:250]
     except Exception:
         return None
     return None
+
+
+def enrich_missing_emails(districts: list[str] | None = None, limit: int = 300):
+    """Background task to extract emails from existing leads that have a website but no email."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    db = SessionLocal()
+    try:
+        c_q = db.query(College).filter(College.website.isnot(None), College.website != "", (College.email.is_(None)) | (College.email == ""))
+        b_q = db.query(Business).filter(Business.website.isnot(None), Business.website != "", (Business.email.is_(None)) | (Business.email == ""))
+        if districts:
+            c_q = c_q.filter(College.district.in_(districts))
+            b_q = b_q.filter(Business.district.in_(districts))
+        c_rows = c_q.limit(limit).all()
+        b_rows = b_q.limit(limit).all()
+        rows = [(r, r.website) for r in c_rows] + [(r, r.website) for r in b_rows]
+        if not rows:
+            return {"updated": 0}
+
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            emails = list(pool.map(_extract_email_from_website, [w for _, w in rows]))
+
+        updated = 0
+        for (row, _), found_email in zip(rows, emails):
+            if found_email:
+                row.email = found_email
+                updated += 1
+        db.commit()
+        return {"scanned": len(rows), "updated": updated}
+    finally:
+        db.close()
 
 
 def _classify_college(name: str, types: list[str] | None = None) -> tuple[str, str]:
@@ -205,30 +263,88 @@ def scrape_all_districts():
     return {"queued": len(TN_DISTRICTS)}
 
 
+MAILTO_RE = re.compile(r"mailto:([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})", re.I)
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
-IGNORE_EMAIL_DOMAINS = ("example.com", "sentry.io", "wixpress.com", "domain.com", "email.com")
+IGNORE_EMAIL_DOMAINS = (
+    "example.com", "sentry.io", "wixpress.com", "domain.com", "email.com",
+    "yoursite.com", "yourdomain.com", "w3.org", "schema.org", "googleapis.com",
+)
+BROWSER_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    )
+}
+
+
+def _pick_valid_email(html: str) -> str | None:
+    snippet = html[:150000]
+    for pattern in (MAILTO_RE, EMAIL_RE):
+        for match in pattern.findall(snippet):
+            low = match.lower()
+            if any(low.endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js")):
+                continue
+            if any(dom in low for dom in IGNORE_EMAIL_DOMAINS):
+                continue
+            return match[:250]
+    return None
 
 
 def _extract_email_from_website(url: str | None) -> str | None:
-    """Best-effort, fast (3s) extraction of a public contact email from a website homepage."""
+    """Extract a public contact email from homepage or /contact pages."""
     if not url:
         return None
-    target_url = url if url.startswith(("http://", "https://")) else f"https://{url}"
+    target_url = url.strip()
+    if not target_url.startswith(("http://", "https://")):
+        target_url = f"https://{target_url}"
+    base = target_url.rstrip("/")
+    candidates = [target_url, f"{base}/contact", f"{base}/contact-us"]
     try:
-        with httpx.Client(timeout=3.0, follow_redirects=True) as client:
-            resp = client.get(target_url, headers={"User-Agent": "CraftLeadsBot/1.0"})
-            if resp.status_code >= 400:
-                return None
-            for match in EMAIL_RE.findall(resp.text[:100000]):
-                low = match.lower()
-                if any(low.endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js")):
+        with httpx.Client(timeout=3.0, follow_redirects=True, headers=BROWSER_HEADERS) as client:
+            for page_url in candidates:
+                try:
+                    resp = client.get(page_url)
+                    if resp.status_code >= 400:
+                        continue
+                    found = _pick_valid_email(resp.text)
+                    if found:
+                        return found
+                except Exception:
                     continue
-                if any(dom in low for dom in IGNORE_EMAIL_DOMAINS):
-                    continue
-                return match[:250]
     except Exception:
         return None
     return None
+
+
+def enrich_missing_emails(districts: list[str] | None = None, limit: int = 300):
+    """Background task to extract emails from existing leads that have a website but no email."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    db = SessionLocal()
+    try:
+        c_q = db.query(College).filter(College.website.isnot(None), College.website != "", (College.email.is_(None)) | (College.email == ""))
+        b_q = db.query(Business).filter(Business.website.isnot(None), Business.website != "", (Business.email.is_(None)) | (Business.email == ""))
+        if districts:
+            c_q = c_q.filter(College.district.in_(districts))
+            b_q = b_q.filter(Business.district.in_(districts))
+        c_rows = c_q.limit(limit).all()
+        b_rows = b_q.limit(limit).all()
+        rows = [(r, r.website) for r in c_rows] + [(r, r.website) for r in b_rows]
+        if not rows:
+            return {"updated": 0}
+
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            emails = list(pool.map(_extract_email_from_website, [w for _, w in rows]))
+
+        updated = 0
+        for (row, _), found_email in zip(rows, emails):
+            if found_email:
+                row.email = found_email
+                updated += 1
+        db.commit()
+        return {"scanned": len(rows), "updated": updated}
+    finally:
+        db.close()
 
 
 def _classify_college(name: str, types: list[str] | None = None) -> tuple[str, str]:
