@@ -77,15 +77,16 @@ def list_colleges(
     )
     cutoff = datetime.now(timezone.utc) - timedelta(minutes=60)
 
-    log_activity(
-        db,
-        current_user,
-        "filter" if any([district, college_type, category, only_new, q]) else "view",
-        "college",
-        None,
-        {"district": district, "college_type": college_type, "q": q},
-        request,
-    )
+    if any([district, college_type, category, only_new, q]):
+        log_activity(
+            db,
+            current_user,
+            "filter",
+            "college",
+            None,
+            {"district": district, "college_type": college_type, "q": q},
+            request,
+        )
 
     return {
         "total": total,

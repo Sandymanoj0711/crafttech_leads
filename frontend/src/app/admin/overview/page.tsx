@@ -100,8 +100,9 @@ const REGION_META: Record<RegionKey, { label: string; crm: string; defaultDistri
 };
 
 const normalizeDistrictName = (d?: string) => {
-  const s = (d || '').trim();
+  const s = (d || '').trim().replace(/,\s*([a-zA-Z]{2})$/, (_, st) => `, ${st.toUpperCase()}`);
   const low = s.toLowerCase();
+  if (!s || low === 'all-regions') return '';
   if (low === 'kanchipuram' || low === 'kancheepuram') return 'Kancheepuram';
   if (low === 'thirupattur' || low === 'tirupathur' || low === 'tirupattur') return 'Tirupattur';
   if (low === 'trichy') return 'Tiruchirappalli';
@@ -205,12 +206,12 @@ export default function AdminOverviewPage() {
 
   const fetchAllPages = async (basePath: string, onProgress?: (items: any[]) => void) => {
     const all: any[] = [];
-    for (let page = 1; page <= 50; page++) {
+    for (let page = 1; page <= 20; page++) {
       let res: any = null;
       let succeeded = false;
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
-          res = await apiFetch<any>(`${basePath}?page=${page}&page_size=200`);
+          res = await apiFetch<any>(`${basePath}?page=${page}&page_size=2000`);
           succeeded = true;
           break;
         } catch {
@@ -764,7 +765,7 @@ export default function AdminOverviewPage() {
   return (
     <div className={`min-h-screen flex ${darkMode ? 'dark-theme bg-[#0B1120] text-slate-100' : 'bg-[#F8FAFC] text-[#0F172A]'}`}>
       {/* Desktop Sidebar (Stitch CraftLeads Design System) */}
-      <aside className="hidden lg:flex lg:flex-col w-64 bg-white border-r border-slate-200 fixed inset-y-0 left-0 z-20">
+      <aside className="hidden lg:flex lg:flex-col w-72 bg-white border-r border-slate-200 fixed inset-y-0 left-0 z-20">
         <div className="p-5 border-b border-slate-200 flex items-center gap-3">
           <img
             src="/logo.jpg"
@@ -875,27 +876,52 @@ export default function AdminOverviewPage() {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen pb-20 lg:pb-6">
+      <div className="flex-1 lg:pl-72 flex flex-col min-h-screen pb-20 lg:pb-6 min-w-0 overflow-x-hidden">
         {/* Mobile Top Header */}
-        <header className="lg:hidden sticky top-0 z-20 bg-[#064E3B] text-white px-4 py-3 flex items-center justify-between shadow-sm">
-          <div className="flex items-center gap-2.5">
+        <header className="lg:hidden sticky top-0 z-20 bg-[#064E3B] text-white px-3 py-2.5 flex items-center justify-between gap-2 shadow-sm">
+          <div className="flex items-center gap-2 min-w-0">
             <img
               src="/logo.jpg"
               alt="CraftTech Logo"
-              className="h-8 w-auto rounded bg-white p-0.5 object-contain"
+              className="h-7 w-auto rounded bg-white p-0.5 object-contain shrink-0"
             />
-            <div>
-              <div className="font-bold text-sm leading-tight">CraftLeads</div>
-              <div className="text-[10px] text-emerald-200 capitalize">{tab}</div>
+            <div className="min-w-0">
+              <div className="font-bold text-xs leading-tight truncate">CraftLeads</div>
+              <div className="text-[10px] text-emerald-200 capitalize truncate">{tab}</div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <select
+              aria-label="Switch region"
+              value={region}
+              onChange={(e) => {
+                const rk = e.target.value as RegionKey;
+                setRegion(rk);
+                setDistrict(REGION_META[rk].defaultDistrict);
+                resetFilters();
+              }}
+              className="max-w-[115px] px-1.5 py-1 rounded-lg bg-emerald-800 text-white text-[11px] font-medium border border-emerald-700"
+            >
+              {(Object.keys(REGION_META) as RegionKey[]).map((rk) => (
+                <option key={rk} value={rk} className="text-slate-900 bg-white">
+                  {REGION_META[rk].label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setDarkMode((v) => !v)}
+              aria-label="Toggle Dark Mode"
+              className="p-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700"
+            >
+              {darkMode ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
+            </button>
             <button
               type="button"
               disabled={loading}
               onClick={() => loadData(true)}
               aria-label="Refresh"
-              className="p-2 rounded-lg bg-emerald-800 hover:bg-emerald-700 disabled:opacity-60"
+              className="p-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 disabled:opacity-60"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -903,7 +929,7 @@ export default function AdminOverviewPage() {
               type="button"
               onClick={handleLogout}
               aria-label="Logout"
-              className="p-2 rounded-lg bg-emerald-700 hover:bg-emerald-600"
+              className="p-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -1166,7 +1192,7 @@ export default function AdminOverviewPage() {
                 <div className="p-4 rounded-xl bg-[#ECFDF5] border border-emerald-200 space-y-1.5">
                   <div className="font-semibold text-[#064E3B] text-sm">✓ What to Do (Safe Usage)</div>
                   <ul className="list-disc pl-4 space-y-1 text-emerald-900">
-                    <li>Let the <strong>12:00 AM IST Auto Scrape</strong> update all 38 districts daily.</li>
+                    <li>Let the <strong>3:17 AM IST Auto Scrape</strong> update all regions daily.</li>
                     <li>Wait for the <strong>60-second Safe Cooldown</strong> (green <em>✓ Safe to Scrape</em> badge) between manual scrapes.</li>
                     <li>Use <strong>Manual District Scrape</strong> only for one specific district at a time (wait 3–5 min before repeating the same district).</li>
                     <li>Click <strong>Refresh Data</strong> once after a scrape completes to view new leads.</li>
@@ -1613,61 +1639,6 @@ export default function AdminOverviewPage() {
                   </button>
                 </div>
               </form>
-
-              {/* Analytics Charts */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-                  <h3 className="text-sm font-semibold text-slate-900">College Streams &amp; Management</h3>
-                  {[
-                    { label: 'Arts & Science', count: regionColleges.filter((c) => String(c.category || '').includes('Arts')).length, color: 'bg-emerald-600' },
-                    { label: 'Engineering', count: regionColleges.filter((c) => String(c.category || '').includes('Engineering')).length, color: 'bg-teal-600' },
-                    { label: 'Medical / Nursing / Pharma', count: regionColleges.filter((c) => /Medical|Nursing|Dental|Pharmacy/i.test(c.category || '')).length, color: 'bg-sky-600' },
-                    { label: 'Government / Aided', count: regionColleges.filter((c) => c.college_type === 'government' || c.college_type === 'aided').length, color: 'bg-amber-500' },
-                    { label: 'Girls / Women Colleges', count: regionColleges.filter((c) => String(c.category || '').includes('Girls')).length, color: 'bg-rose-500' },
-                  ].map((row) => {
-                    const pct = regionColleges.length ? Math.round((row.count / regionColleges.length) * 100) : 0;
-                    return (
-                      <div key={row.label} className="space-y-1 text-xs">
-                        <div className="flex justify-between">
-                          <span className="font-medium text-slate-700">{row.label}</span>
-                          <span className="font-mono text-slate-600">{row.count} ({pct}%)</span>
-                        </div>
-                        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                          <div className={`h-full ${row.color}`} style={{ width: `${pct}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-                  <h3 className="text-sm font-semibold text-slate-900">Top Districts (Colleges + Businesses)</h3>
-                  {Array.from(
-                    [...regionColleges, ...regionBusinesses].reduce<Map<string, number>>((acc, item) => {
-                      const d = item.district || 'Unknown';
-                      acc.set(d, (acc.get(d) || 0) + 1);
-                      return acc;
-                    }, new Map<string, number>())
-                  )
-                    .sort((a, b) => Number(b[1]) - Number(a[1]))
-                    .slice(0, 6)
-                    .map(([dist, cnt]) => {
-                      const total = regionColleges.length + regionBusinesses.length || 1;
-                      const pct = Math.round((cnt / total) * 100);
-                      return (
-                        <div key={dist} className="space-y-1 text-xs">
-                          <div className="flex justify-between">
-                            <span className="font-medium text-slate-700">{dist}</span>
-                            <span className="font-mono text-slate-600">{cnt} leads</span>
-                          </div>
-                          <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                            <div className="h-full bg-[#064E3B]" style={{ width: `${Math.max(pct, 4)}%` }} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
-              </div>
 
               <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
                 <h2 className="text-base font-semibold text-slate-900 mb-4">

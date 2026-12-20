@@ -87,15 +87,16 @@ def list_businesses(
     )
     cutoff = datetime.now(timezone.utc) - timedelta(minutes=60)
 
-    log_activity(
-        db,
-        current_user,
-        "filter" if any([district, q, size, category, only_new]) else "view",
-        "business",
-        None,
-        {"district": district, "has_website": has_website, "q": q},
-        request,
-    )
+    if any([district, q, size, category, only_new]):
+        log_activity(
+            db,
+            current_user,
+            "filter",
+            "business",
+            None,
+            {"district": district, "has_website": has_website, "q": q},
+            request,
+        )
 
     return {
         "total": total,

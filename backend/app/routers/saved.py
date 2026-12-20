@@ -106,6 +106,33 @@ def save_lead(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    existing = (
+        db.query(SavedLead)
+        .filter(
+            SavedLead.user_id == current_user.id,
+            SavedLead.lead_type == payload.lead_type,
+            SavedLead.lead_id == payload.lead_id,
+        )
+        .first()
+    )
+    if existing:
+        if payload.status is not None:
+            existing.status = payload.status
+        if payload.notes is not None:
+            existing.notes = payload.notes
+        db.commit()
+        db.refresh(existing)
+        other_saved = (
+            db.query(SavedLead)
+            .filter(
+                SavedLead.lead_type == payload.lead_type,
+                SavedLead.lead_id == payload.lead_id,
+                SavedLead.user_id != current_user.id,
+            )
+            .count()
+        )
+        return {"id": existing.id, "already_saved_by_another_user": other_saved > 0}
+
     lead = SavedLead(
         user_id=current_user.id,
         lead_type=payload.lead_type,

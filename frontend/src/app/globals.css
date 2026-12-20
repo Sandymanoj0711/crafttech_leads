@@ -134,3 +134,19 @@ body {
   background-color: rgba(127, 29, 29, 0.35) !important;
   border-color: #991B1B !important;
 }
+
+/* Fix Leads Without Website count, What Not to Do bullets, and PDF button in Dark Mode */
+.dark-theme .text-amber-950 {
+  color: #FEF3C7 !important;
+}
+
+.dark-theme .text-red-900,
+.dark-theme .text-red-800 {
+  color: #FECACA !important;
+}
+
+.dark-theme .bg-slate-800 {
+  background-color: #334155 !important;
+  border: 1px solid #475569 !important;
+  color: #F8FAFC !important;
+}

@@ -445,6 +445,8 @@ def scrape_district(self, district: str, target: str = "all"):
                                 existing.last_seen_at = now
                                 existing.category = cat_label
                                 existing.college_type = mgmt_type
+                                if email and not existing.email:
+                                    existing.email = email
                                 if existing.phone != phone or existing.website != website:
                                     existing.phone = phone
                                     existing.website = website
@@ -459,6 +461,7 @@ def scrape_district(self, district: str, target: str = "all"):
                                         category=cat_label,
                                         district=district,
                                         phone=phone,
+                                        email=email,
                                         address=address,
                                         website=website,
                                         lat=lat,
@@ -479,6 +482,8 @@ def scrape_district(self, district: str, target: str = "all"):
                                 existing.last_seen_at = now
                                 existing.review_count = reviews
                                 existing.size = size
+                                if email and not existing.email:
+                                    existing.email = email
                                 updated_count += 1
                             else:
                                 db.add(
@@ -489,6 +494,7 @@ def scrape_district(self, district: str, target: str = "all"):
                                         size=size,
                                         district=district,
                                         phone=phone,
+                                        email=email,
                                         address=address,
                                         website=website,
                                         has_website=bool(website),

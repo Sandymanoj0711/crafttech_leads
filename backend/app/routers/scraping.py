@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import re
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
@@ -227,7 +228,7 @@ def admin_run_district(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    district = district.strip().title()
+    district = re.sub(r",\s*([a-zA-Z]{2})$", lambda m: f", {m.group(1).upper()}", district.strip().title())
     cutoff = datetime.now(timezone.utc) - timedelta(minutes=3)
     already_running = (
         db.query(ScrapeRun)
