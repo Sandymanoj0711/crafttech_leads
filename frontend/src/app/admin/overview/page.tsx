@@ -72,6 +72,23 @@ const METRO_SET = new Set(METRO_HUBS.map((c) => c.toLowerCase()));
 
 const getLeadRegion = (item: any): RegionKey => {
   const d = (item?.district || '').trim().toLowerCase();
+  const addr = (item?.address || '').trim().toLowerCase();
+
+  // Prefer actual physical address country/state so mismatched API results never leak across regions
+  if (addr) {
+    if (addr.includes('singapore')) return 'sg';
+    if (addr.includes('malaysia')) return 'my';
+    if (addr.includes('sri lanka')) return 'lk';
+    if (addr.includes('united arab emirates') || addr.includes('dubai') || addr.includes('abu dhabi') || addr.includes('sharjah')) return 'ae';
+    if (addr.includes('united states') || addr.endsWith(', usa') || addr.includes(', usa ')) return 'us';
+    if (addr.includes('puducherry') || addr.includes('pondicherry') || addr.includes('karaikal') || addr.includes('yanam')) return 'py';
+    if (addr.includes('kerala')) return 'kl';
+    if (addr.includes('andaman') || addr.includes('nicobar')) return 'an';
+    if (addr.includes('kanyakumari') || addr.includes('kanniyakumari') || addr.includes('nagercoil')) return 'kk';
+    if (addr.includes('bengaluru') || addr.includes('bangalore') || addr.includes('mumbai')) return 'in_metro';
+    if (addr.includes('tamil nadu') || addr.endsWith(', india') || addr.includes(', india ')) return 'tn';
+  }
+
   if (US_CITY_SET.has(d)) return 'us';
   if (SG_SET.has(d)) return 'sg';
   if (MY_SET.has(d)) return 'my';
@@ -1501,6 +1518,29 @@ export default function AdminOverviewPage() {
                   className="w-full sm:w-auto px-4 py-2.5 bg-sky-700 text-white rounded-xl text-sm font-semibold hover:bg-sky-600 disabled:opacity-50"
                 >
                   {scrapingBusy ? 'Working...' : `Extract Emails (${REGION_META[region].label})`}
+                </button>
+                <button
+                  type="button"
+                  disabled={scrapingBusy}
+                  onClick={async () => {
+                    if (scrapingBusy) return;
+                    setScrapingBusy(true);
+                    setStatusMsg('');
+                    try {
+                      const data = await apiFetch<{ message?: string }>('/admin/scraping/all-regions/enrich-emails', {
+                        method: 'POST',
+                      });
+                      setStatusMsg(data.message || 'Extracting website emails across all 11 regions...');
+                      setTimeout(() => loadData(true), 45000);
+                    } catch (err: any) {
+                      setStatusMsg(err?.message || 'Failed to start all-regions email extraction');
+                    } finally {
+                      setScrapingBusy(false);
+                    }
+                  }}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-indigo-700 text-white rounded-xl text-sm font-semibold hover:bg-indigo-600 disabled:opacity-50"
+                >
+                  {scrapingBusy ? 'Working...' : 'Extract Emails (All 11 Regions)'}
                 </button>
                 {(scrapeRuns.some((r) => r.status === 'running') || tnProgress?.status === 'running') && (
                   <button

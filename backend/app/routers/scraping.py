@@ -173,6 +173,20 @@ def admin_run_all_major_districts(
     return {"message": f"Started live {target} scrape for {len(MAJOR_TN_DISTRICTS)} major Tamil Nadu districts."}
 
 
+@router.post("/admin/scraping/all-regions/enrich-emails")
+def admin_enrich_all_regions_emails(
+    background_tasks: BackgroundTasks,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    background_tasks.add_task(enrich_missing_emails, None, 500)
+    log_activity(db, admin, "enrich_emails", "all_regions", None, {"by": "admin"}, request)
+    return {
+        "message": "Started background email extraction for up to 1,000 websites across all 11 regions. Click Refresh Data in ~45 seconds."
+    }
+
+
 @router.post("/admin/scraping/region/{region}/enrich-emails")
 def admin_enrich_region_emails(
     region: str,
